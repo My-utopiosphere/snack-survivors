@@ -27,7 +27,7 @@
       <div class="hud-bottom">
         <div class="xp-wrap">
           <span class="xp-label">Lv.<b id="lvText">1</b></span>
-          <div class="xp-track"><div id="xpFill" class="xp-fill"></div><span class="xp-cap"></span></div>
+          <div class="xp-track"><div id="xpFill" class="xp-fill"></div><span id="xpNum" class="xp-num">0/5</span><span class="xp-cap"></span></div>
         </div>
         <div class="fed-chip"><canvas id="fedIcon" width="10" height="4" class="fed-icon"></canvas><span>배부른 친구 <b id="fedText">0</b></span></div>
       </div>
@@ -55,14 +55,15 @@
           <button class="char-card is-on" data-char="cat" type="button">
             <canvas class="char-preview" data-char="cat" width="84" height="84"></canvas>
             <span class="char-name">치즈냥</span>
-            <span class="char-desc">츄르 장인 · 균형형</span>
+            <span class="char-desc">츄르 샷 · 발 빠름</span>
           </button>
           <button class="char-card" data-char="dog" type="button">
             <canvas class="char-preview" data-char="dog" width="84" height="84"></canvas>
             <span class="char-name">시바견</span>
-            <span class="char-desc">개껌 달인 · 튼튼형</span>
+            <span class="char-desc">개껌 부메랑 · 튼튼+자석</span>
           </button>
         </div>
+        <div class="char-note">치즈냥은 <b>이동이 빠르고</b>, 시바견은 <b>체력·자석이 커요</b>.<br>시작하는 간식도 달라요!</div>
 
         <button id="startBtn" class="big-btn" type="button">간식 들고 출발! ▶</button>
 
@@ -90,6 +91,7 @@
           <span id="newRecord" class="new-record" hidden>🎉 신기록!</span>
         </div>
         <canvas id="resCanvas" width="148" height="148" class="res-canvas"></canvas>
+        <div id="resChubby" class="res-chubby">돼냥이</div>
         <div class="res-stats">
           <div class="stat"><span class="s-k">생존 시간</span><span class="s-v" id="resTime">0:00</span></div>
           <div class="stat"><span class="s-k">배불린 친구</span><span class="s-v" id="resFed">0</span></div>
@@ -109,7 +111,9 @@
         <div class="pause-title">잠깐 쉬는 중</div>
         <div class="pause-emoji">🍙</div>
         <button id="resumeBtn" class="big-btn" type="button">계속하기 ▶</button>
-        <button id="quitBtn" class="ghost-btn" type="button">그만두기</button>
+        <button id="endRunBtn" class="end-btn" type="button">여기까지만 하기 🏁</button>
+        <button id="quitBtn" class="ghost-btn" type="button">기록 없이 나가기</button>
+        <p class="pause-note">여기까지만 하면 지금까지의 기록이 저장되고<br>간식이 와르르 쏟아지는 컷신이 나와요!</p>
       </div>
     </div>
 

@@ -17,8 +17,8 @@
     maltese:{ D: '#a79cae', B: '#fcfaff', C: '#ffffff', K: '#3a2233', P: '#ff8fae', E: '#e8e3ee', N: '#6b6274' },
     balloonCat: { D: '#a8536f', B: '#ffb3c7', C: '#ffe3ec', K: '#7a2c46', P: '#ff7096' },
     balloonDog: { D: '#8a6a3a', B: '#ffd08a', C: '#fff1d6', K: '#7a4a1a', P: '#ff9ec4' },
-    chubbyCat: { D: '#b57a3c', B: '#ffcf94', C: '#fff0d2', K: '#6b4a33', P: '#ff9ec4' },
-    chubbyDog: { D: '#a8763e', B: '#f7c57e', C: '#fff3de', K: '#7a4a2b', P: '#ff9ec4' }
+    chubbyCat: { D: '#b57a3c', B: '#ffcf94', C: '#fff0d2', K: '#6b4a33', P: '#ff9ec4', W: '#e8b06a', N: '#8a4f6a' },
+    chubbyDog: { D: '#a8763e', B: '#f7c57e', C: '#fff3de', K: '#7a4a2b', P: '#ff9ec4', E: '#d99a5a', N: '#4a2f22' }
   };
 
   /* ── 모양 ─────────────────────────────────── */
@@ -133,6 +133,74 @@
     '..DDBBBBBBBBDD..',
     '...DDDDDDDDDD...',
     '...DBD....DBD...'
+  ];
+
+  /* 돼냥이 (18x16) — 통통하게 부푼 고양이 */
+  var CHUBBY_CAT = [
+    '..D............D..',
+    '.DBD..........DBD.',
+    '.DBBD........DBBD.',
+    '.DBBBD......DBBBD.',
+    'DBBBBBBBBBBBBBBBBD',
+    'DBBKKBBBBBBBBKKBBD',
+    'DBBKKBBBBBBBBKKBBD',
+    'DBBBBBBBPPBBBBBBBD',
+    'DBPBBBBBBBBBBBBPBD',
+    'DPBBBBBBBBBBBBBBPD',
+    '.DBBBBBBBBBBBBBBD.',
+    '.DBBBBBBBBBBBBBBD.',
+    'DBBBBBBBBBBBBBBBBD',
+    'DBBBBBBBBBBBBBBBBD',
+    '.DDBBDDDDDDDDBBDD.',
+    '..DDD..DDDD..DDD..'
+  ];
+
+  /* 돼멍이 (18x16) — 통통하게 부푼 시바견 */
+  var CHUBBY_DOG = [
+    '..DD..........DD..',
+    '..DED........DED..',
+    '..DEED......DEED..',
+    '.DBBBBBBBBBBBBBBD.',
+    'DBBBBBBBBBBBBBBBBD',
+    'DBKKBBBBBBBBBBKKBD',
+    'DBKKBBBBBBBBBBKKBD',
+    'DBPBBBBBBBBBBBBPBD',
+    'DBBBBBBCCCCBBBBBBD',
+    'DBBBBBBCNNCBBBBBBD',
+    'DBBBBBBCCCCBBBBBBD',
+    '.DBBBBBBBBBBBBBBD.',
+    '.DBBBBBBBBBBBBBBD.',
+    'DBBBBBBBBBBBBBBBBD',
+    '.DDBBDDDDDDDDBBDD.',
+    '..DDD..DDDD..DDD..'
+  ];
+
+  /* 황금 간식 상자 (13x12) */
+  var CHEST13 = [
+    '..DDDDDDDDD..',
+    '.DGGGGGGGGGD.',
+    'DGGLLGGLLGGGD',
+    'DGGGGGGGGGGGD',
+    'DGYYYYYYYYYGD',
+    'DGGGGGGGGGGGD',
+    'DGYYYYYYYYYGD',
+    'DGGGGGGGGGGGD',
+    'DGYYYYYYYYYGD',
+    'DGGGGGGGGGGGD',
+    '.DGGGGGGGGGD.',
+    '..DDDDDDDDD..'
+  ];
+
+  /* 왕 경험치 하트 (9x8) */
+  var HEART9 = [
+    '.DD...DD.',
+    'DGGD.DGGD',
+    'DGGGDGGGD',
+    'DGLLGGGGD',
+    '.DGGGGGD.',
+    '..DGGGD..',
+    '...DGD...',
+    '....D....'
   ];
 
   /* 왕관 (12x4) */
@@ -261,9 +329,15 @@
   /* 풍선 (보스용 · 분홍) */
   SPR.balloon_cat = makeSprite(BALLOON16, PAL.balloonCat);
   SPR.balloon_dog = makeSprite(BALLOON16, PAL.balloonDog);
-  /* 돼냥이 · 돼멍이 (플레이어용) */
-  SPR.balloon_p_cat = makeSprite(BALLOON16, PAL.chubbyCat);
-  SPR.balloon_p_dog = makeSprite(BALLOON16, PAL.chubbyDog);
+  /* 돼냥이 · 돼멍이 (플레이어용 — 통통 전용 도트) */
+  SPR.chubby_cat = makeSprite(CHUBBY_CAT, PAL.chubbyCat);
+  SPR.chubby_dog = makeSprite(CHUBBY_DOG, PAL.chubbyDog);
+  SPR.balloon_p_cat = SPR.chubby_cat;
+  SPR.balloon_p_dog = SPR.chubby_dog;
+
+  /* 보스 처치 보상 */
+  SPR.chest = makeSprite(CHEST13, { D: '#8a5a1e', G: '#f4b64a', L: '#ffe9a8', Y: '#c8822a' });
+  SPR.heart_gold = makeSprite(HEART9, { D: '#8a5a1e', G: '#ffcf5c', L: '#fff4cf' });
 
   /* 소품 */
   SPR.crown = makeSprite(CROWN12, { D: '#8a5a1e', G: '#ffcf5c', Y: '#fff0b8' });
