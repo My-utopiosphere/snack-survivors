@@ -563,7 +563,7 @@ canvas#game {
   width: 40px;
   height: 40px;
   image-rendering: pixelated;
-  background: var(--panel);
+  background: var(--cream-deep);
   border: 2px solid var(--line);
   border-radius: 4px;
   padding: 2px;
