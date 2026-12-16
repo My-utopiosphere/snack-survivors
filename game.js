@@ -63,6 +63,7 @@
     CSSH = Math.max(200, Math.round(stage.clientHeight || r.height || 640));
     DPR = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 3);
     computeScale();
+    mapResize();
     if (ctx) {
       ctx.imageSmoothingEnabled = false;
       if ('msImageSmoothingEnabled' in ctx) ctx.mozImageSmoothingEnabled = false;
@@ -2328,14 +2329,20 @@
     mapWrap = $('mapWrap');
     mapCanvas = $('miniMap');
     mapOn = loadStr(KEY.map, '1') !== '0';
-    if (mapCanvas) {
-      mapDpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 3);
-      mapCanvas.width = Math.round(96 * mapDpr);
-      mapCanvas.height = Math.round(96 * mapDpr);
-      mapCtx = mapCanvas.getContext('2d');
-      if (mapCtx) mapCtx.imageSmoothingEnabled = false;
-    }
+    mapResize();
     syncMapDock(true);
+  }
+
+  /* 화면 배율이 바뀌어도 미니맵이 또렷하게 */
+  function mapResize() {
+    if (!mapCanvas) return;
+    var dpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 3);
+    if (dpr === mapDpr && mapCanvas.width === Math.round(104 * dpr)) return;
+    mapDpr = dpr;
+    mapCanvas.width = Math.round(104 * mapDpr);
+    mapCanvas.height = Math.round(104 * mapDpr);
+    mapCtx = mapCanvas.getContext('2d');
+    if (mapCtx) mapCtx.imageSmoothingEnabled = false;
   }
 
   /* 게임 중에만 도크를 보이고, 미니맵은 토글 상태를 따른다 */
@@ -2363,7 +2370,7 @@
 
   function drawMinimap() {
     if (!mapOn || !mapCtx || !player) return;
-    var S = 96, g = mapCtx, d = mapDpr;
+    var S = 104, g = mapCtx, d = mapDpr;
     var pad = 7;
     var inner = S - pad * 2;
     var sc = inner / (ARENA * 2);
@@ -2371,43 +2378,46 @@
     function my(y) { return pad + (y + ARENA) * sc; }
     g.setTransform(d, 0, 0, d, 0, 0);
     g.clearRect(0, 0, S, S);
-    /* 바탕과 놀이터 테두리 */
-    g.fillStyle = dark ? 'rgba(44,34,51,0.92)' : 'rgba(226,244,230,0.94)';
+    /* 바탕과 놀이터 */
+    g.fillStyle = dark ? 'rgba(44,34,51,0.94)' : 'rgba(214,240,222,0.96)';
     g.fillRect(0, 0, S, S);
     g.fillStyle = dark ? '#2a1f31' : '#f8fdf4';
     g.fillRect(pad, pad, inner, inner);
-    g.fillStyle = dark ? '#54476a' : '#cbe6d6';
-    g.fillRect(pad, pad, inner, 1);
-    g.fillRect(pad, pad + inner - 1, inner, 1);
-    g.fillRect(pad, pad, 1, inner);
-    g.fillRect(pad + inner - 1, pad, 1, inner);
+    g.fillStyle = dark ? '#6d5a4c' : '#c9a878';
+    g.fillRect(pad, pad, inner, 1.5);
+    g.fillRect(pad, pad + inner - 1.5, inner, 1.5);
+    g.fillRect(pad, pad, 1.5, inner);
+    g.fillRect(pad + inner - 1.5, pad, 1.5, inner);
     /* 지금 보이는 화면 범위 */
-    g.fillStyle = dark ? 'rgba(255,233,240,0.12)' : 'rgba(74,47,34,0.09)';
+    g.fillStyle = dark ? 'rgba(255,233,240,0.14)' : 'rgba(74,47,34,0.10)';
     g.fillRect(Math.round(mx(G.camX - VW / 2)), Math.round(my(G.camY - VH / 2)),
       Math.round(VW * sc) + 1, Math.round(VH * sc) + 1);
+    g.fillStyle = dark ? 'rgba(255,233,240,0.34)' : 'rgba(74,47,34,0.26)';
+    g.fillRect(Math.round(mx(G.camX - VW / 2)), Math.round(my(G.camY - VH / 2)), Math.round(VW * sc) + 1, 1);
+    g.fillRect(Math.round(mx(G.camX - VW / 2)), Math.round(my(G.camY + VH / 2)), Math.round(VW * sc) + 1, 1);
     /* 특별 보상 (금색) */
     for (var i = 0; i < rewards.length; i++) {
       var r = rewards[i];
       var rx = Math.round(mx(r.x)), ry = Math.round(my(r.y));
-      g.fillStyle = '#4a2f22';
+      g.fillStyle = '#ffe9a8';
+      g.fillRect(rx - 3, ry - 3, 7, 7);
+      g.fillStyle = '#e0a02c';
       g.fillRect(rx - 2, ry - 2, 5, 5);
-      g.fillStyle = '#ffcf5c';
-      g.fillRect(rx - 1, ry - 1, 3, 3);
     }
     /* 보스 (빨강, 깜박임) */
     if (boss) {
       var bx = Math.round(mx(boss.x)), by = Math.round(my(boss.y));
       g.fillStyle = '#4a2f22';
-      g.fillRect(bx - 3, by - 3, 7, 7);
+      g.fillRect(bx - 4, by - 4, 9, 9);
       g.fillStyle = (Math.floor(G.t * 4) % 2 === 0) ? '#ff4f6d' : '#c22a45';
-      g.fillRect(bx - 2, by - 2, 5, 5);
+      g.fillRect(bx - 3, by - 3, 7, 7);
     }
     /* 나 (핑크) */
     var pxp = Math.round(mx(player.x)), pyp = Math.round(my(player.y));
     g.fillStyle = dark ? '#2a1d24' : '#ffffff';
-    g.fillRect(pxp - 3, pyp - 3, 7, 7);
+    g.fillRect(pxp - 4, pyp - 4, 9, 9);
     g.fillStyle = '#ff5f8d';
-    g.fillRect(pxp - 2, pyp - 2, 5, 5);
+    g.fillRect(pxp - 3, pyp - 3, 7, 7);
   }
 
   /* ═══════════ 화면 밖 특별 보상 화살표 ═══════════ */

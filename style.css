@@ -1021,14 +1021,14 @@ canvas#game {
 .map-dock[hidden] { display: none; }
 
 .mini-map {
-  width: 96px;
-  height: 96px;
+  width: 104px;
+  height: 104px;
   padding: 2px;
-  background: rgba(255, 250, 241, 0.82);
+  background: rgba(255, 250, 241, 0.85);
   border: 2px solid var(--line);
   border-radius: 6px;
   box-shadow: 0 3px 0 var(--shadow);
-  opacity: 0.92;
+  opacity: 0.94;
   pointer-events: none;
 }
 
@@ -1146,6 +1146,12 @@ canvas#game {
   border-radius: 50%;
   background: var(--pink);
   box-shadow: 0 3px 0 rgba(74, 47, 34, 0.3);
+}
+
+/* ── 큰 화면: HUD 요소가 화면 끝까지 늘어나지 않게 ── */
+@media (min-width: 700px) {
+  .hud-bottom { max-width: 620px; }
+  .boss-bar-wrap { max-width: 620px; }
 }
 
 /* ── 큰 화면: 게임 영역에 맞춰 패널도 조금 크게 ── */
