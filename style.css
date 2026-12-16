@@ -713,11 +713,16 @@ canvas#game {
 
 .card-key {
   position: absolute;
-  right: 6px;
-  bottom: 4px;
-  font-size: 8px;
+  right: 7px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 9px;
+  line-height: 1;
   color: var(--ink-soft);
-  opacity: 0.75;
+  background: var(--panel);
+  border: 2px solid var(--line);
+  border-radius: 3px;
+  padding: 2px 3px 1px;
 }
 
 /* ── 결과 ───────────────────────────────────── */
@@ -797,6 +802,13 @@ canvas#game {
 .pause-panel { max-width: 320px; text-align: center; }
 .pause-title { font-size: 18px; color: var(--pink-deep); margin-bottom: 8px; }
 .pause-emoji { font-size: 34px; margin-bottom: 10px; }
+.pause-char {
+  display: block;
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 10px;
+  image-rendering: pixelated;
+}
 
 /* ── 건너뛰기 / 조이스틱 / 힌트 ─────────────── */
 .skip-btn {

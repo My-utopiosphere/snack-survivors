@@ -1084,14 +1084,14 @@
     var W = c.width, H = c.height;
     g.clearRect(0, 0, W, H);
     g.imageSmoothingEnabled = false;
-    /* 모서리 간식 */
-    var snacks = ['churu', 'cookie', 'gum', 'heart'];
-    for (var i = 0; i < 4; i++) {
+    /* 모서리 간식 (도트 캐릭터를 가리지 않게 작게) */
+    var snacks = ['churu', 'heart'];
+    for (var i = 0; i < snacks.length; i++) {
       var s2 = SPR[snacks[i]];
       if (!s2) continue;
-      var sc2 = 3;
-      var px2 = 3 + (i % 2) * (W - 34);
-      var py2 = 4 + Math.floor(i / 2) * (H - 26);
+      var sc2 = 2;
+      var px2 = i === 0 ? 3 : (W - s2.w * sc2 - 3);
+      var py2 = i === 0 ? 4 : (H - s2.h * sc2 - 4);
       g.drawImage(s2.canvas, 0, 0, s2.w, s2.h, px2, py2, s2.w * sc2, s2.h * sc2);
     }
     /* 돼냥이 · 돼멍이 */
@@ -1272,6 +1272,7 @@
     if (G.mode === 'playing') {
       G.mode = 'paused';
       $('pauseScreen').hidden = false;
+      drawPauseChar();
       joyActive = false;
       $('joy').hidden = true;
     } else if (G.mode === 'paused') {
@@ -2200,6 +2201,25 @@
     });
   }
 
+  function drawPauseChar() {
+    var c = $('pauseChar');
+    if (!c) return;
+    var g = c.getContext('2d');
+    if (!g) return;
+    var W = c.width, H = c.height;
+    g.clearRect(0, 0, W, H);
+    g.imageSmoothingEnabled = false;
+    var spr = SPR[player ? player.spr : 'player_cat'];
+    if (!spr) return;
+    var sc = Math.max(2, Math.floor(Math.min((W - 8) / spr.w, (H - 12) / spr.h)));
+    var w = spr.w * sc, h = spr.h * sc;
+    g.globalAlpha = 0.16;
+    g.fillStyle = '#4a2f22';
+    g.fillRect(Math.round((W - w) / 2) + 4, Math.round((H + h) / 2) - 3, Math.max(2, w - 8), 3);
+    g.globalAlpha = 1;
+    g.drawImage(spr.canvas, 0, 0, spr.w, spr.h, Math.round((W - w) / 2), Math.round((H - h) / 2), w, h);
+  }
+
   function drawCharPreviews() {
     var list = document.querySelectorAll('.char-preview');
     for (var i = 0; i < list.length; i++) {
@@ -2247,6 +2267,7 @@
     updateMuteBtn();
     bindUI();
     drawCharPreviews();
+    drawPauseChar();
     refreshBestTexts();
     $('hud').hidden = true;
     $('titleScreen').hidden = false;
