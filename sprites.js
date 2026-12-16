@@ -1,0 +1,279 @@
+/* ─────────────────────────────────────────────
+   간식 서바이버즈 — 도트 스프라이트 정의
+   모든 그림은 픽셀 문자열로 직접 그립니다.
+   '.' = 투명, 그 외 글자는 팔레트 색.
+   ───────────────────────────────────────────── */
+(function () {
+  'use strict';
+
+  /* ── 팔레트 ───────────────────────────────── */
+  var PAL = {
+    catP:   { D: '#6b4a33', B: '#f7b96b', C: '#fff4dd', K: '#3a2233', P: '#ff9ec4' },
+    dogP:   { D: '#7a4a2b', B: '#e9a25c', C: '#fff4dd', K: '#3a2233', P: '#ff9ec4', E: '#c9814a', N: '#4a2f22' },
+    cheese: { D: '#6b4a33', B: '#f2ae62', C: '#fff4dd', K: '#3a2233', P: '#ff8fae' },
+    black:  { D: '#2c2231', B: '#544a5e', C: '#9185a0', K: '#ffe066', P: '#ff8fae' },
+    grey:   { D: '#4a4753', B: '#a5a3b0', C: '#eceaf3', K: '#3a2233', P: '#ff8fae' },
+    shiba:  { D: '#7a4a2b', B: '#e09a55', C: '#fff4dd', K: '#3a2233', P: '#ff8fae', E: '#b9723a', N: '#4a2f22' },
+    maltese:{ D: '#a79cae', B: '#fcfaff', C: '#ffffff', K: '#3a2233', P: '#ff8fae', E: '#e8e3ee', N: '#6b6274' },
+    balloonCat: { D: '#a8536f', B: '#ffb3c7', C: '#ffe3ec', K: '#7a2c46', P: '#ff7096' },
+    balloonDog: { D: '#8a6a3a', B: '#ffd08a', C: '#fff1d6', K: '#7a4a1a', P: '#ff9ec4' },
+    chubbyCat: { D: '#b57a3c', B: '#ffcf94', C: '#fff0d2', K: '#6b4a33', P: '#ff9ec4' },
+    chubbyDog: { D: '#a8763e', B: '#f7c57e', C: '#fff3de', K: '#7a4a2b', P: '#ff9ec4' }
+  };
+
+  /* ── 모양 ─────────────────────────────────── */
+
+  /* 플레이어 고양이 (14x14) */
+  var CAT14 = [
+    '...D......D...',
+    '..DBD....DBD..',
+    '..DBBD..DBBD..',
+    '.DBBBBBBBBBBD.',
+    'DBBBBBBBBBBBBD',
+    'DBKKBBBBBBKKBD',
+    'DBBBBBPPBBBBBD',
+    'DBPPBBBBBBPPBD',
+    '.DBBBBBBBBBBD.',
+    '..DBBBBBBBBD..',
+    '..DBCCCCCCBD..',
+    '..DBCCCCCCBD..',
+    '..DBCCCCCCBD..',
+    '..DDDD..DDDD..'
+  ];
+
+  /* 플레이어 강아지 시바 (14x14) */
+  var DOG14 = [
+    '..DBBBBBBBBD..',
+    '.DBBBBBBBBBBD.',
+    'DEBBBBBBBBBBED',
+    'DBBBBBBBBBBBBD',
+    'DBKKBBBBBBKKBD',
+    'DBBBBCCCCBBBBD',
+    'DBBBCCNNCCBBBD',
+    'DBBBBCCCCBBBBD',
+    '.DBBBBBBBBBBD.',
+    '..DBBBBBBBBD..',
+    '..DBCCCCCCBD..',
+    '..DBCCCCCCBD..',
+    '..DBCCCCCCBD..',
+    '..DDDD..DDDD..'
+  ];
+
+  /* 잡몹 고양이 (12x12) */
+  var CAT12 = [
+    '..D......D..',
+    '.DBD....DBD.',
+    '.DBBD..DBBD.',
+    'DBBBBBBBBBBD',
+    'DBKKBBBBKKBD',
+    'DBBBBBBBBBBD',
+    'DBBBBPPBBBBD',
+    'DBBBBBBBBBBD',
+    '.DBBBBBBBBD.',
+    '.DBBBBBBBBD.',
+    '..DBBBBBBD..',
+    '..DD.DD.DD..'
+  ];
+
+  /* 잡몹 강아지 (12x12) */
+  var DOG12 = [
+    '............',
+    '.DBBBBBBBBD.',
+    'DEBBBBBBBBED',
+    'DBBBBBBBBBBD',
+    'DBKKBBBBKKBD',
+    'DBBBCCCCBBBD',
+    'DBBBCCNNCCBD',
+    'DBBBCCCCBBBD',
+    '.DBBBBBBBBD.',
+    '..DBBBBBBD..',
+    '..DDDDDDDD..',
+    '............'
+  ];
+
+  /* 식빵 굽는 자세 (12x9) */
+  var LOAF12 = [
+    '............',
+    '..D......D..',
+    '.DBD....DBD.',
+    '.DBBBBBBBBD.',
+    'DBBBBBBBBBBD',
+    'DBDDBBBBDDBD',
+    'DBBBBBBBBBBD',
+    '.DBBBBBBBBD.',
+    '.DDDDDDDDDD.'
+  ];
+
+  /* 배 까고 자는 자세 (12x9) */
+  var SLEEP12 = [
+    '..D......D..',
+    '..D......D..',
+    '.DBBBBBBBBD.',
+    'DBDDBBBBDDBD',
+    'DBBBBBBBBBBD',
+    '.DBCCCCCCBD.',
+    '.DBCCCCCCBD.',
+    '..DBBBBBBD..',
+    '...DDDDDD...'
+  ];
+
+  /* 동글동글 풍선 (16x14) — 귀가 달린 냥/멍 풍선 */
+  var BALLOON16 = [
+    '..DD.DDDDDD.DD..',
+    '..DBDDBBBBDDBD..',
+    '..DBBBBBBBBBBD..',
+    '.DBBBBBBBBBBBBD.',
+    'DBBBBBBBBBBBBBBD',
+    'DBBKKBBBBBBKKBBD',
+    'DBBBBBBBBBBBBBBD',
+    'DBBPPBBBBBBPPBBD',
+    'DBBBBBBPPBBBBBBD',
+    'DBBBBBBBBBBBBBBD',
+    '.DBBBBBBBBBBBBD.',
+    '..DDBBBBBBBBDD..',
+    '...DDDDDDDDDD...',
+    '...DBD....DBD...'
+  ];
+
+  /* 왕관 (12x4) */
+  var CROWN12 = [
+    '.D...D...D..',
+    'DGD.DGD.DGD.',
+    'DGYYYYYYYYGD',
+    '.DDDDDDDDDD.'
+  ];
+
+  /* 하트 (7x6) */
+  var HEART7 = [
+    '.DD.DD.',
+    'DQQQQQD',
+    'DQPQQQD',
+    '.DQQQD.',
+    '..DQD..',
+    '...D...'
+  ];
+
+  /* 츄르 (10x4) */
+  var CHURU10 = [
+    '..DDDDDDD.',
+    '.DWWWWWWPD',
+    '.DWWWWWWPD',
+    '..DDDDDDD.'
+  ];
+
+  /* 개껌 뼈다귀 (10x6) */
+  var GUM10 = [
+    '.DD....DD.',
+    'DWWD..DWWD',
+    'DWWWDDWWWD',
+    'DWWWWWWWWD',
+    '.DWWWWWWD.',
+    '..DDDDDD..'
+  ];
+
+  /* 연어 쿠키 (8x8) */
+  var COOKIE8 = [
+    '..DDDD..',
+    '.DLLLLD.',
+    'DLLSLLLD',
+    'DLSSLLLD',
+    'DLLLSSLD',
+    'DLLSLLLD',
+    '.DLLLLD.',
+    '..DDDD..'
+  ];
+
+  /* 고구마 말랭이 (10x6) */
+  var POTATO10 = [
+    '...DDDDD..',
+    '.DGGGGGGD.',
+    'DGGLLGGGGD',
+    'DGGGGLGGGD',
+    '.DGGGGGGD.',
+    '..DDDDDD..'
+  ];
+
+  /* 참치캔 (8x7) */
+  var TUNA8 = [
+    '.DDDDDD.',
+    'DCCCCCCD',
+    'DRRRRRRD',
+    'DRRWWRRD',
+    'DRRRRRRD',
+    'DCCCCCCD',
+    '.DDDDDD.'
+  ];
+
+  /* ── 생성기 ───────────────────────────────── */
+  function makeSprite(rows, pal) {
+    var w = 0, i;
+    for (i = 0; i < rows.length; i++) {
+      if (rows[i].length > w) w = rows[i].length;
+    }
+    var h = rows.length;
+    var c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    var g = c.getContext('2d');
+    if (g) {
+      g.imageSmoothingEnabled = false;
+      for (var y = 0; y < h; y++) {
+        var row = rows[y];
+        for (var x = 0; x < row.length; x++) {
+          var ch = row.charAt(x);
+          if (ch === '.' || ch === ' ') continue;
+          var col = pal[ch];
+          if (!col) continue;
+          g.fillStyle = col;
+          g.fillRect(x, y, 1, 1);
+        }
+      }
+    }
+    return { canvas: c, w: w, h: h };
+  }
+
+  var SPR = {};
+
+  /* 플레이어 */
+  SPR.player_cat = makeSprite(CAT14, PAL.catP);
+  SPR.player_dog = makeSprite(DOG14, PAL.dogP);
+
+  /* 잡몹 + 자세 변형 */
+  var MOBS = {
+    cat_cheese: ['cat', CAT12, PAL.cheese],
+    cat_black:  ['cat', CAT12, PAL.black],
+    cat_grey:   ['cat', CAT12, PAL.grey],
+    dog_shiba:  ['dog', DOG12, PAL.shiba],
+    dog_maltese:['dog', DOG12, PAL.maltese]
+  };
+
+  Object.keys(MOBS).forEach(function (key) {
+    var def = MOBS[key];
+    SPR[key] = makeSprite(def[1], def[2]);
+    SPR[key + '_loaf'] = makeSprite(LOAF12, def[2]);
+    SPR[key + '_sleep'] = makeSprite(SLEEP12, def[2]);
+  });
+
+  /* 보스용 큰 몸 (플레이어 도트를 확대해 사용) */
+  SPR.boss_cat = SPR.player_cat;
+  SPR.boss_dog = SPR.player_dog;
+
+  /* 풍선 (보스용 · 분홍) */
+  SPR.balloon_cat = makeSprite(BALLOON16, PAL.balloonCat);
+  SPR.balloon_dog = makeSprite(BALLOON16, PAL.balloonDog);
+  /* 돼냥이 · 돼멍이 (플레이어용) */
+  SPR.balloon_p_cat = makeSprite(BALLOON16, PAL.chubbyCat);
+  SPR.balloon_p_dog = makeSprite(BALLOON16, PAL.chubbyDog);
+
+  /* 소품 */
+  SPR.crown = makeSprite(CROWN12, { D: '#8a5a1e', G: '#ffcf5c', Y: '#fff0b8' });
+  SPR.heart = makeSprite(HEART7, { D: '#7a2c46', Q: '#ff6f9c', P: '#ffd0de' });
+  SPR.churu = makeSprite(CHURU10, { D: '#7a5a4a', W: '#fff6ec', P: '#ff8fb0' });
+  SPR.gum = makeSprite(GUM10, { D: '#8a7a5a', W: '#fffaf0' });
+  SPR.cookie = makeSprite(COOKIE8, { D: '#a9713f', L: '#f2c98a', S: '#ff8f9e' });
+  SPR.potato = makeSprite(POTATO10, { D: '#7a4415', G: '#c9772e', L: '#e8a95c' });
+  SPR.tuna = makeSprite(TUNA8, { D: '#4a4a58', C: '#d8dee9', R: '#6c9bd2', W: '#ffffff' });
+
+  window.SPR = SPR;
+  window.SPRITE_MAKE = makeSprite;
+})();
