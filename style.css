@@ -2,9 +2,11 @@
    간식 서바이버즈 — 러블리 도트 뱀서라이크
    ───────────────────────────────────────────── */
 
-/* 귀여운 한글 도트 폰트를 페이지와 함께 동봉합니다 (오프라인·웹 모두 동일) */
+/* 귀여운 한글 도트 폰트(Galmuri11)를 페이지와 함께 동봉합니다.
+   웹에서는 이 파일을 쓰고, 파일을 실을 수 없는 곳(피클 미니앱)에서는
+   다음 순서인 내장 'Galmuri11' 이 그대로 쓰입니다. */
 @font-face {
-  font-family: 'Galmuri11';
+  font-family: 'Galmuri11Web';
   src: url('fonts/Galmuri11.woff2') format('woff2');
   font-weight: 400;
   font-style: normal;
@@ -12,7 +14,7 @@
 }
 
 @font-face {
-  font-family: 'Galmuri11';
+  font-family: 'Galmuri11Web';
   src: url('fonts/Galmuri11-Bold.woff2') format('woff2');
   font-weight: 700;
   font-style: normal;
@@ -42,7 +44,7 @@
   --line: #4a2f22;
   --shadow: rgba(74, 47, 34, 0.22);
   --stage-bg: #d9f0df;
-  --font-pixel: 'Galmuri11', 'Jua', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+  --font-pixel: 'Galmuri11Web', 'Galmuri11', 'Jua', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
   --safe-b: env(safe-area-inset-bottom, 0px);
 }
 

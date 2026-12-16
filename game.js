@@ -703,7 +703,7 @@
         drawSpr('chest', Math.round(r.x), yy, 1, false, 1);
         if (r.landed) {
           ctx.fillStyle = '#e0a02c';
-          ctx.font = '6px Galmuri11, monospace';
+          ctx.font = '6px Galmuri11Web, Galmuri11, monospace';
           ctx.textAlign = 'center';
           ctx.fillText('보상!', Math.round(r.x), yy - 12);
           ctx.textAlign = 'left';
@@ -1833,7 +1833,7 @@
 
   function zzz(x, y, t) {
     ctx.fillStyle = '#7a7a9a';
-    ctx.font = '6px Galmuri11, monospace';
+    ctx.font = '6px Galmuri11Web, Galmuri11, monospace';
     ctx.textAlign = 'center';
     for (var i = 0; i < 3; i++) {
       var a = (t * 1.2 + i * 0.33) % 1;
@@ -1860,7 +1860,7 @@
       px(bx, by, Math.round(w * f), h, '#ff6f9c');
       px(bx, by, Math.round(w * f), 1, '#ffd0de');
       ctx.fillStyle = '#4a2f22';
-      ctx.font = '6px Galmuri11, monospace';
+      ctx.font = '6px Galmuri11Web, Galmuri11, monospace';
       ctx.textAlign = 'center';
       ctx.fillText('포만감', Math.round(boss.x), by - 4);
     } else if (boss.state === 'balloon') {
@@ -1945,7 +1945,7 @@
       var a = clamp(t.life / t.maxLife, 0, 1);
       ctx.globalAlpha = a;
       ctx.fillStyle = t.color || '#4a2f22';
-      ctx.font = (t.size || 8) + 'px Galmuri11, monospace';
+      ctx.font = (t.size || 8) + 'px Galmuri11Web, Galmuri11, monospace';
       ctx.fillText(t.txt, Math.round(t.x), Math.round(t.y));
       ctx.globalAlpha = 1;
     }
