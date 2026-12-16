@@ -113,8 +113,6 @@ body {
 
 /* 아주 큰 화면에서는 패널도 함께 키워 게임 영역과 균형을 맞춤 */
 @media (min-width: 900px) and (min-height: 700px) {
-  .panel { max-width: 500px; }
-  .level-panel { max-width: 540px; }
   .logo-main { font-size: 38px; }
   .tagline { font-size: 13px; }
   .char-preview { width: 96px; height: 96px; }
@@ -1020,6 +1018,8 @@ canvas#game {
   pointer-events: none;
 }
 
+.map-dock[hidden] { display: none; }
+
 .mini-map {
   width: 96px;
   height: 96px;
@@ -1146,4 +1146,12 @@ canvas#game {
   border-radius: 50%;
   background: var(--pink);
   box-shadow: 0 3px 0 rgba(74, 47, 34, 0.3);
+}
+
+/* ── 큰 화면: 게임 영역에 맞춰 패널도 조금 크게 ── */
+@media (min-width: 900px) and (min-height: 700px) {
+  .panel { max-width: 500px; }
+  .level-panel { max-width: 540px; }
+  .result-panel { max-width: 460px; }
+  .pause-panel { max-width: 360px; }
 }
