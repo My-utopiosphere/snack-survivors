@@ -63,7 +63,35 @@
             <span class="char-desc">개껌 부메랑 · 튼튼+자석</span>
           </button>
         </div>
-        <div class="char-note">치즈냥은 <b>이동이 빠르고</b>, 시바견은 <b>체력·자석이 커요</b>.<br>시작하는 간식도 달라요!</div>
+
+        <!-- 고른 캐릭터의 실제 게임 수치 -->
+        <div id="statPanel" class="stat-panel" aria-label="캐릭터 능력치">
+          <div class="sp-head">
+            <canvas id="statWeaponIcon" class="sp-icon" width="34" height="34" aria-label="시작 간식"></canvas>
+            <div class="sp-who">
+              <span class="sp-kicker">시작 간식</span>
+              <span id="statWeapon" class="sp-weapon">츄르 샷</span>
+            </div>
+            <span id="statTag" class="sp-tag">발 빠름</span>
+          </div>
+          <div class="sp-rows">
+            <div class="sp-row">
+              <span class="sp-k">이동 속도</span>
+              <div class="sp-bar"><i id="barSpeed" class="sp-fill sp-fill-spd"></i></div>
+              <span id="valSpeed" class="sp-v">62</span>
+            </div>
+            <div class="sp-row">
+              <span class="sp-k">체력</span>
+              <div class="sp-bar"><i id="barHp" class="sp-fill sp-fill-hp"></i></div>
+              <span id="valHp" class="sp-v">120</span>
+            </div>
+            <div class="sp-row">
+              <span class="sp-k">자석 범위</span>
+              <div class="sp-bar"><i id="barMag" class="sp-fill sp-fill-mag"></i></div>
+              <span id="valMag" class="sp-v">40</span>
+            </div>
+          </div>
+        </div>
 
         <button id="startBtn" class="big-btn" type="button">간식 들고 출발! ▶</button>
 
@@ -113,6 +141,13 @@
         <button id="resumeBtn" class="big-btn" type="button">계속하기 ▶</button>
         <button id="endRunBtn" class="end-btn" type="button">여기까지만 하기</button>
         <button id="quitBtn" class="ghost-btn" type="button">기록 없이 나가기</button>
+        <div class="sound-box">
+          <button id="bgmToggleBtn" class="sound-btn" type="button">🎵 음악 켜짐</button>
+          <label class="vol-wrap">
+            <span class="vol-k">음량</span>
+            <input id="bgmVol" class="vol" type="range" min="0" max="100" step="5" value="45" aria-label="배경음악 음량">
+          </label>
+        </div>
         <p class="pause-note">여기까지만 하면 지금까지의 기록이 저장되고<br>간식이 와르르 쏟아지는 컷신이 나와요!</p>
       </div>
     </div>
@@ -120,12 +155,21 @@
     <button id="skipBtn" class="skip-btn" type="button" hidden>건너뛰기 ▶▶</button>
     <div id="hint" class="hint" hidden>화면을 드래그해서 이동!</div>
 
+    <!-- ── 미니맵 (표시/숨김 토글) ── -->
+    <div id="mapDock" class="map-dock">
+      <div id="mapWrap" class="mini-map" hidden>
+        <canvas id="miniMap" width="192" height="192" aria-label="미니맵"></canvas>
+      </div>
+      <button id="mapBtn" class="map-toggle is-on" type="button" aria-label="미니맵 표시/숨기기" title="미니맵" aria-pressed="true">🗺</button>
+    </div>
+
     <div id="joy" class="joy" hidden>
       <div class="joy-ring"></div>
       <div id="joyKnob" class="joy-knob"></div>
     </div>
   </div>
 </div>
+<audio id="bgm" src="bgm.mp3" loop preload="auto"></audio>
 <script src="sprites.js"></script>
 <script src="game.js"></script>
 </body>

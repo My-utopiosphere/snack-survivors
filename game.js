@@ -34,19 +34,35 @@
   var ctx = canvas.getContext('2d');
   var DPR = 1, K = 3, VW = 168, VH = 280, CSSW = 360, CSSH = 640;
   var TARGET_VW = 168;
+  var PHONE_MAX_W = 520;   /* 이 폭보다 좁으면 휴대폰 세로 화면으로 본다 */
+  var UNIT_MAX_W = 420;    /* 데스크톱에서 한 화면에 보이는 월드 가로 폭의 상한 */
   var ARENA = 420;          /* 놀이터 반경 (월드 좌표) */
   var ARENA_PAD = 9;
+
+  /* 화면 크기 → 도트 배율(K).
+     휴대폰은 지금까지의 비율(월드 폭 ~168)을 그대로 쓰고,
+     데스크톱·태블릿은 월드 1칸이 3 CSS px 안팎이 되게 잡아
+     캐릭터가 작아지지 않으면서 넓은 화면을 제대로 보여 준다. */
+  function computeScale() {
+    canvas.width = Math.round(CSSW * DPR);
+    canvas.height = Math.round(CSSH * DPR);
+    if (CSSW < PHONE_MAX_W) {
+      K = Math.max(2, Math.round(canvas.width / TARGET_VW));
+    } else {
+      var kcss = clamp(Math.round(CSSH / 330), 2, 6);
+      if (CSSW / kcss > UNIT_MAX_W) kcss = clamp(Math.ceil(CSSW / UNIT_MAX_W), 2, 8);
+      K = clamp(Math.round(kcss * DPR), 2, 16);
+    }
+    VW = canvas.width / K;
+    VH = canvas.height / K;
+  }
 
   function resize() {
     var r = stage.getBoundingClientRect();
     CSSW = Math.max(160, Math.round(stage.clientWidth || r.width || 360));
     CSSH = Math.max(200, Math.round(stage.clientHeight || r.height || 640));
     DPR = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 3);
-    canvas.width = Math.round(CSSW * DPR);
-    canvas.height = Math.round(CSSH * DPR);
-    K = Math.max(2, Math.round(canvas.width / TARGET_VW));
-    VW = canvas.width / K;
-    VH = canvas.height / K;
+    computeScale();
     if (ctx) {
       ctx.imageSmoothingEnabled = false;
       if ('msImageSmoothingEnabled' in ctx) ctx.mozImageSmoothingEnabled = false;
@@ -91,8 +107,12 @@
     return audioCtx;
   }
 
+  var activeVoices = 0;
+  var MAX_VOICES = 7;   /* 동시에 울리는 소리의 상한 — 겹침으로 깨지지 않게 */
+
   function tone(freq, dur, type, vol, slideTo) {
     if (muted || !soundOK) return;
+    if (activeVoices >= MAX_VOICES) return;
     var ac = ensureAudio();
     if (!ac) return;
     try {
@@ -107,18 +127,31 @@
       gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
       osc.connect(gain);
       gain.connect(ac.destination);
+      activeVoices++;
+      osc.onended = function () { activeVoices = Math.max(0, activeVoices - 1); };
       osc.start(t0);
       osc.stop(t0 + dur + 0.02);
     } catch (e4) { /* 조용히 무시 */ }
   }
 
   var lastSfx = {};
+  var sfxCount = {};
+  /* 이름마다 최소 간격 — 반복 재생으로 소리가 뭉개지지 않게 */
+  var SFX_GAP = {
+    shoot: 60, nom: 110, poof: 90, pop: 80, pick: 70,
+    hurt: 200, level: 380, warn: 1200, boss: 600, balloon: 600,
+    gameover: 600, start: 300, select: 90,
+    bossdown: 700, reward: 500, rewardHeart: 350
+  };
+
   function sfx(name) {
-    if (muted || !soundOK) return;
+    if (muted) return;
     var t = nowMs();
-    var gap = 34;
+    var gap = SFX_GAP[name] || 34;
     if (lastSfx[name] && t - lastSfx[name] < gap) return;
     lastSfx[name] = t;
+    sfxCount[name] = (sfxCount[name] || 0) + 1;
+    if (!soundOK) return;
     switch (name) {
       case 'shoot': tone(rand(680, 760), 0.05, 'square', 0.022, 900); break;
       case 'nom': tone(rand(420, 470), 0.07, 'triangle', 0.05, 620); break;
@@ -133,7 +166,88 @@
       case 'gameover': tone(400, 0.3, 'triangle', 0.06, 260); setTimeout(function () { tone(260, 0.45, 'triangle', 0.06, 140); }, 260); break;
       case 'start': tone(520, 0.08, 'square', 0.05, 800); break;
       case 'select': tone(880, 0.05, 'square', 0.035, 1100); break;
+      /* 보스 처치 — 풍선이 되어 날아가며 짧은 팡파레 */
+      case 'bossdown':
+        tone(300, 0.22, 'triangle', 0.06, 460);
+        setTimeout(function () { tone(660, 0.10, 'square', 0.05, 700); }, 90);
+        setTimeout(function () { tone(880, 0.10, 'square', 0.05, 940); }, 175);
+        setTimeout(function () { tone(1320, 0.16, 'triangle', 0.045, 1170); }, 260);
+        break;
+      /* 특별 보상 획득 — 반짝이는 종소리 */
+      case 'reward':
+        tone(1046, 0.08, 'square', 0.045, 1175);
+        setTimeout(function () { tone(1568, 0.14, 'triangle', 0.04, 1760); }, 80);
+        break;
+      case 'rewardHeart':
+        tone(1318, 0.06, 'triangle', 0.045, 1568);
+        setTimeout(function () { tone(2093, 0.10, 'sine', 0.035, 2349); }, 60);
+        break;
     }
+  }
+
+  /* ═══════════ 배경음악 (bgm.mp3 루프) ═══════════ */
+  var bgmEl = null, bgmOn = true, bgmVol = 0.45;
+
+  function bgmInit() {
+    bgmEl = $('bgm');
+    bgmOn = loadStr(KEY.bgmOn, '1') !== '0';
+    bgmVol = clamp(loadNum(KEY.bgmVol, 45) / 100, 0, 1);
+    if (bgmEl) {
+      try { bgmEl.loop = true; } catch (e) { /* 무시 */ }
+    }
+    bgmApply();
+    updateBgmUi();
+  }
+
+  /* 음소거·켜기·음량을 한 번에 오디오 엘리먼트에 반영 */
+  function bgmApply() {
+    if (!bgmEl) return;
+    try {
+      bgmEl.muted = muted || !bgmOn;
+      bgmEl.volume = bgmVol;
+    } catch (e) { /* 무시 */ }
+    if ((muted || !bgmOn) && typeof bgmEl.pause === 'function') {
+      try { bgmEl.pause(); } catch (e2) { /* 무시 */ }
+    }
+  }
+
+  function bgmPlay() {
+    if (!bgmEl || typeof bgmEl.play !== 'function') return;
+    if (muted || !bgmOn) return;
+    try {
+      var p = bgmEl.play();
+      if (p && typeof p.catch === 'function') p.catch(function () { /* 자동재생 차단—다음 탭에 재시도 */ });
+    } catch (e) { /* 무시 */ }
+  }
+
+  function bgmStop() {
+    if (!bgmEl || typeof bgmEl.pause !== 'function') return;
+    try { bgmEl.pause(); } catch (e) { /* 무시 */ }
+  }
+
+  function toggleBgm() {
+    bgmOn = !bgmOn;
+    saveStr(KEY.bgmOn, bgmOn ? '1' : '0');
+    bgmApply();
+    updateBgmUi();
+    if (bgmOn && (G.mode === 'playing' || G.mode === 'levelup' || G.mode === 'paused')) bgmPlay();
+    sfx('select');
+  }
+
+  function setBgmVolume(v) {
+    bgmVol = clamp(v, 0, 1);
+    saveNum(KEY.bgmVol, Math.round(bgmVol * 100));
+    bgmApply();
+  }
+
+  function updateBgmUi() {
+    var b = $('bgmToggleBtn');
+    if (b) {
+      b.textContent = bgmOn ? '🎵 음악 켜짐' : '🎵 음악 꺼짐';
+      b.classList.toggle('is-off', !bgmOn);
+    }
+    var s = $('bgmVol');
+    if (s) s.value = String(Math.round(bgmVol * 100));
   }
 
   /* ═══════════ 저장 ═══════════ */
@@ -144,7 +258,10 @@
     totalFed: 'ss_total_fed',
     runs: 'ss_runs',
     muted: 'ss_muted',
-    char: 'ss_char'
+    char: 'ss_char',
+    bgmOn: 'ss_bgm_on',
+    bgmVol: 'ss_bgm_vol',
+    map: 'ss_mmap'
   };
   function loadNum(k, d) {
     try {
@@ -384,7 +501,19 @@
       fire: function (lv) {
         var R = 30 + lv * 6 + player.projBonus * 5;
         var dmg = (0.8 + lv * 0.3) * player.dmgMul;
-        parts.push({ k: 'ring', x: player.x, y: player.y, r: 6, rMax: R, life: 0.42, maxLife: 0.42 });
+        parts.push({ k: 'ring', x: player.x, y: player.y, r: 6, rMax: R, life: 0.45, maxLife: 0.45, color: '#ffcf5c' });
+        parts.push({ k: 'ring', x: player.x, y: player.y, r: 3, rMax: R * 0.78, life: 0.52, maxLife: 0.52, color: '#ffb3c7' });
+        for (var w = 0; w < 7; w++) {
+          var wa = rand(TAU);
+          parts.push({
+            k: 'warm',
+            x: player.x + Math.cos(wa) * R * rand(0.55, 0.98),
+            y: player.y + Math.sin(wa) * R * rand(0.55, 0.98),
+            vx: Math.cos(wa) * 10,
+            vy: Math.sin(wa) * 10 - 12,
+            life: 0.6, maxLife: 0.6
+          });
+        }
         for (var i = 0; i < enemies.length; i++) {
           var e = enemies[i];
           if (e.state !== 'walk') continue;
@@ -648,7 +777,7 @@
           G.fed += 1;
           parts.push({ k: 'star', x: r.x, y: r.y, life: 0.45, maxLife: 0.45 });
           texts.push({ x: r.x, y: r.y - 14, txt: '왕 하트! +12', life: 1.1, maxLife: 1.1, color: '#e0a02c', size: 9, vy: -20 });
-          sfx('pick');
+          sfx('rewardHeart');
           rewards.splice(i, 1);
           continue;
         }
@@ -665,7 +794,7 @@
 
   function openChest(r) {
     var n = 0;
-    for (var i = 0; i < drops.length; i++) { drops[i].mag = true; n++; }
+    for (var i = 0; i < drops.length; i++) { drops[i].mag = true; drops[i].fast = true; n++; }
     player.hp = Math.min(player.maxHp, player.hp + 35);
     G.fed += 3;
     addXp(15);
@@ -686,7 +815,7 @@
     texts.push({ x: r.x, y: r.y - 18, txt: n > 0 ? '황금 간식 상자! 하트 ' + n + '개 싹쓸이' : '황금 간식 상자!', life: 1.7, maxLife: 1.7, color: '#e0a02c', size: 9, vy: -14 });
     texts.push({ x: player.x, y: player.y - 24, txt: '체력 +35', life: 1.2, maxLife: 1.2, color: '#4fbe93', size: 8, vy: -16 });
     G.shake = 4;
-    sfx('level');
+    sfx('reward');
   }
 
   function drawRewards() {
@@ -755,9 +884,7 @@
     player.xpNeed = xpNeedFor(player.level);
     player.hp = Math.min(player.maxHp, player.hp + 8);
     G.mode = 'levelup';
-    joyActive = false;
-    joyDx = 0; joyDy = 0;
-    if ($('joy')) $('joy').hidden = true;
+    clearInput();
     sfx('level');
     showCards();
   }
@@ -912,11 +1039,13 @@
     } else if (card.type === 'heal') {
       player.hp = Math.min(player.maxHp, player.hp + 40);
     } else {
+      /* '하트 한 줌' — addXp 가 레벨업과 카드 표시까지 처리한다 */
       addXp(25);
-      if (G.mode === 'levelup') { showCards(); return; }
+      if (G.mode === 'levelup') return;
     }
     $('levelupScreen').hidden = true;
-    if (player.xp >= player.xpNeed) { showCards(); return; }
+    /* 남은 경험이 다음 레벨을 또 넘기면 카드가 아닌 실제 레벨업을 한 번 더 */
+    if (player.xp >= player.xpNeed) { levelUp(); return; }
     G.mode = 'playing';
   }
 
@@ -1005,6 +1134,7 @@
 
   function startRun() {
     resetRun();
+    clearInput();
     G.mode = 'playing';
     $('titleScreen').hidden = true;
     $('resultScreen').hidden = true;
@@ -1015,11 +1145,13 @@
     G.hintT = 4;
     syncHud(true);
     ensureAudio();
+    bgmPlay();
     sfx('start');
   }
 
   function startGameOver() {
     G.mode = 'over';
+    clearInput();
     over = { t: 0, phase: 0, spawned: false, inflate: 0, done: false, name: player.chubbyName };
     enemies.length = 0;
     bullets.length = 0;
@@ -1033,6 +1165,7 @@
     dropSnacks(player.x, player.y + 4, 26);
     G.shake = 5;
     $('skipBtn').hidden = false;
+    bgmStop();
     sfx('gameover');
   }
 
@@ -1195,6 +1328,12 @@
   function onKeyDown(e) {
     var k = e.key;
     var code = e.code || '';
+    /* 캡처 도구(Shift+Win+S)나 브라우저 단축키처럼 조합키가 섞인 입력은
+       이동키로 쓰지 않고, 눌린 채 남은 이동키도 함께 풀어 준다 */
+    if (e.metaKey || e.ctrlKey || e.altKey) {
+      clearInput();
+      return;
+    }
     keys[k] = true;
     /* 레벨업 카드 선택: 1 / 2 / 3 (숫자패드 포함) */
     if (G.mode === 'levelup') {
@@ -1217,6 +1356,21 @@
     if (G.mode === 'playing' && !G.moved) markMoved();
   }
   function onKeyUp(e) { keys[e.key] = false; }
+
+  /* 눌린 키·조이스틱을 모두 놓은 상태로 만든다.
+     포커스가 빠지거나(캡처 도구·Alt+Tab) 일시정지·레벨업·게임오버로
+     화면이 바뀔 때 한쪽으로 계속 걸어가는 일이 없도록. */
+  function clearInput() {
+    for (var k in keys) {
+      if (keys.hasOwnProperty(k)) keys[k] = false;
+    }
+    joyActive = false;
+    joyId = null;
+    joyDx = 0;
+    joyDy = 0;
+    var joy = $('joy');
+    if (joy) joy.hidden = true;
+  }
 
   function markMoved() {
     G.moved = true;
@@ -1270,12 +1424,12 @@
   /* ═══════════ 일시정지 ═══════════ */
   function togglePause() {
     if (G.mode === 'playing') {
+      clearInput();
       G.mode = 'paused';
       $('pauseScreen').hidden = false;
       drawPauseChar();
-      joyActive = false;
-      $('joy').hidden = true;
     } else if (G.mode === 'paused') {
+      clearInput();
       G.mode = 'playing';
       $('pauseScreen').hidden = true;
     }
@@ -1292,6 +1446,8 @@
     muted = !muted;
     saveStr(KEY.muted, muted ? '1' : '0');
     updateMuteBtn();
+    bgmApply();
+    if (!muted && bgmOn && (G.mode === 'playing' || G.mode === 'levelup' || G.mode === 'paused')) bgmPlay();
   }
   function updateMuteBtn() {
     var b = $('muteBtn');
@@ -1444,6 +1600,7 @@
           G.fed += 5;
           G.shake = 5;
           sfx('balloon');
+          sfx('bossdown');
           boss = null;
           $('bossBarWrap').hidden = true;
         }
@@ -1514,30 +1671,36 @@
       if (bullets[bri].dead) bullets.splice(bri, 1);
     }
 
-    /* 하트(경험치) 업데이트 */
+    /* 하트(경험치) 업데이트 — 선회 없이 곧장 빨려 들어간다 */
     for (var di = drops.length - 1; di >= 0; di--) {
       var dp = drops[di];
       dp.t += dt;
       var mdx = player.x - dp.x, mdy = player.y - dp.y;
-      var md = Math.sqrt(mdx * mdx + mdy * mdy) || 1;
-      if (md < player.magnet || dp.mag) {
+      var md = Math.sqrt(mdx * mdx + mdy * mdy) || 0.0001;
+      var inRange = dp.mag || md < player.magnet;
+      if (inRange) {
         dp.mag = true;
-        var pull = 190 + (1 - clamp(md / 90, 0, 1)) * 120;
-        dp.vx += (mdx / md) * pull * dt * 3.4;
-        dp.vy += (mdy / md) * pull * dt * 3.4;
-      } else if (dp.t > 0.35) {
-        /* 하트가 플레이어를 따라온다 */
-        var sp2 = Math.min(250, 70 + md * 3);
-        var k2 = Math.min(1, dt * 5.5);
+        /* 방향으로만 속도를 잡아 관성으로 맴돌지 않게 한다 */
+        var sp = (dp.fast ? 520 : 300) + (1 - clamp(md / 110, 0, 1)) * 150;
+        var ka = Math.min(1, dt * 30);
+        dp.vx += ((mdx / md) * sp - dp.vx) * ka;
+        dp.vy += ((mdy / md) * sp - dp.vy) * ka;
+      } else if (dp.t > 0.45) {
+        /* 자석 범위 밖에서도 아주 느리게 플레이어 쪽으로 흘러간다 */
+        var sp2 = Math.min(105, 24 + md * 1.1);
+        var k2 = Math.min(1, dt * 8);
         dp.vx += ((mdx / md) * sp2 - dp.vx) * k2;
         dp.vy += ((mdy / md) * sp2 - dp.vy) * k2;
       } else {
-        dp.vx *= 0.92;
-        dp.vy *= 0.92;
+        dp.vx *= 0.90;
+        dp.vy *= 0.90;
       }
       dp.x += dp.vx * dt;
       dp.y += dp.vy * dt;
-      if (md < 7) {
+      /* 흡수 판정: 가까워졌거나 이번 프레임에 플레이어를 지나쳤으면 바로 먹는다 */
+      var ndx = player.x - dp.x, ndy = player.y - dp.y;
+      var nd = Math.sqrt(ndx * ndx + ndy * ndy);
+      if (nd < 10 || (inRange && md < 20 && nd >= md)) {
         collectDrop(dp);
         drops.splice(di, 1);
         continue;
@@ -1565,6 +1728,10 @@
         pt.x += pt.vx * dt;
         pt.y += pt.vy * dt;
         pt.vy += 30 * dt;
+      } else if (pt.k === 'warm') {
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vy += 8 * dt;
       } else if (pt.k === 'ring' || pt.k === 'poof') {
         var pr2 = 1 - pt.life / pt.maxLife;
         pt.rr = pt.r + (pt.rMax - pt.r) * pr2;
@@ -1907,6 +2074,13 @@
         fillCircle(p.x, p.y, r2, dark ? '#ffe9f0' : '#ffffff', clamp(p.life / p.maxLife, 0, 1) * 0.8);
       } else if (p.k === 'heart') {
         drawSpr('heart', Math.round(p.x), Math.round(p.y), 1, false, clamp(p.life / p.maxLife, 0, 1));
+      } else if (p.k === 'warm') {
+        var wa = clamp(p.life / p.maxLife, 0, 1);
+        ctx.globalAlpha = wa * 0.85;
+        px(p.x, p.y, 1, 1, '#ffd98a');
+        ctx.globalAlpha = wa * 0.45;
+        px(p.x - 1, p.y - 1, 1, 1, '#ffb3c7');
+        ctx.globalAlpha = 1;
       } else if (p.k === 'star') {
         var a2 = clamp(p.life / p.maxLife, 0, 1);
         ctx.globalAlpha = a2;
@@ -1951,6 +2125,43 @@
       ctx.globalAlpha = 1;
     }
     ctx.textAlign = 'left';
+  }
+
+  /* ═══════════ 고구마 말랭이 오라 ═══════════ */
+  function potatoRadius() {
+    var lv = (player && player.weapons && player.weapons.potato) || 0;
+    if (!lv) return 0;
+    return 30 + lv * 6 + (player.projBonus || 0) * 5;
+  }
+
+  /* 화면 흔들림 없이, 캐릭터 주변에 계속 도는 빛의 파동으로 오라 범위를 보여 준다 */
+  function drawAura() {
+    if (!player) return;
+    if (G.mode === 'title' || G.mode === 'result' || G.mode === 'over') return;
+    var R = potatoRadius();
+    if (R <= 0) return;
+    var t = G.t;
+    var pulse = 0.5 + Math.sin(t * 2.4) * 0.5;
+    var cx = player.x, cy = player.y;
+    /* 1) 바닥에 번지는 따뜻한 빛 — 같은 색 계단으로 부드럽게 */
+    for (var gi = 0; gi < 3; gi++) {
+      ctx.globalAlpha = 0.035 + gi * 0.028 + pulse * 0.018;
+      fillCircle(cx, cy, R * (1 - gi * 0.24), '#ffd98a', 1);
+    }
+    /* 2) 범위를 또렷하게 알려 주는 점선 링 두 겹 */
+    ctx.fillStyle = '#f2a93c';
+    ctx.globalAlpha = 0.5 + pulse * 0.2;
+    dotCircle(cx, cy, R * (0.94 + pulse * 0.05), Math.max(18, Math.round(R * 0.7)));
+    ctx.globalAlpha = 0.2 + pulse * 0.12;
+    dotCircle(cx, cy, R * 0.7, Math.max(14, Math.round(R * 0.5)));
+    /* 3) 천천히 맴돌며 떠 있는 작은 도트 파티클 */
+    for (var i = 0; i < 8; i++) {
+      var a = t * 0.8 + i * TAU / 8;
+      var rr = R * (0.52 + (i % 3) * 0.15) + Math.sin(t * 3 + i * 1.3) * 1.5;
+      ctx.globalAlpha = 0.3 + Math.sin(t * 3 + i * 1.7) * 0.22;
+      px(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * 0.86, 1, 1, (i % 2) ? '#ff9fb8' : '#ffcf5c');
+    }
+    ctx.globalAlpha = 1;
   }
 
   function drawPlayer() {
@@ -2016,6 +2227,7 @@
     ctx.translate(offX, offY);
     drawGround(camX, camY);
     drawFence(camX, camY);
+    drawAura();
 
     drawPartsSnacks();
     drawDrops();
@@ -2060,8 +2272,11 @@
 
     drawTexts();
 
-    /* 화면 밖 어둡게 (가장자리) */
+    /* 화면 공간으로 돌아와 화면 밖 보상 화살표와 미니맵을 그린다 */
     ctx.setTransform(K, 0, 0, K, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    drawRewardArrow();
+    drawMinimap();
   }
 
   function drawEnemiesSingle(e) {
@@ -2105,6 +2320,165 @@
     }
   }
 
+  /* ═══════════ 미니맵 ═══════════ */
+  var mapWrap = null, mapCanvas = null, mapCtx = null;
+  var mapOn = true, mapDpr = 2, mapDockState = null;
+
+  function mapInit() {
+    mapWrap = $('mapWrap');
+    mapCanvas = $('miniMap');
+    mapOn = loadStr(KEY.map, '1') !== '0';
+    if (mapCanvas) {
+      mapDpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 3);
+      mapCanvas.width = Math.round(96 * mapDpr);
+      mapCanvas.height = Math.round(96 * mapDpr);
+      mapCtx = mapCanvas.getContext('2d');
+      if (mapCtx) mapCtx.imageSmoothingEnabled = false;
+    }
+    syncMapDock(true);
+  }
+
+  /* 게임 중에만 도크를 보이고, 미니맵은 토글 상태를 따른다 */
+  function syncMapDock(force) {
+    var onGame = (G.mode === 'playing' || G.mode === 'levelup' || G.mode === 'paused' || G.mode === 'over');
+    var key = (onGame ? 1 : 0) + '' + (mapOn ? 1 : 0);
+    if (!force && key === mapDockState) return;
+    mapDockState = key;
+    var dock = $('mapDock');
+    if (dock) dock.hidden = !onGame;
+    if (mapWrap) mapWrap.hidden = !mapOn;
+    var b = $('mapBtn');
+    if (b) {
+      if (mapOn) b.classList.remove('is-off'); else b.classList.add('is-off');
+      b.setAttribute('aria-pressed', mapOn ? 'true' : 'false');
+    }
+  }
+
+  function toggleMap() {
+    mapOn = !mapOn;
+    saveStr(KEY.map, mapOn ? '1' : '0');
+    syncMapDock(true);
+    sfx('select');
+  }
+
+  function drawMinimap() {
+    if (!mapOn || !mapCtx || !player) return;
+    var S = 96, g = mapCtx, d = mapDpr;
+    var pad = 7;
+    var inner = S - pad * 2;
+    var sc = inner / (ARENA * 2);
+    function mx(x) { return pad + (x + ARENA) * sc; }
+    function my(y) { return pad + (y + ARENA) * sc; }
+    g.setTransform(d, 0, 0, d, 0, 0);
+    g.clearRect(0, 0, S, S);
+    /* 바탕과 놀이터 테두리 */
+    g.fillStyle = dark ? 'rgba(44,34,51,0.92)' : 'rgba(226,244,230,0.94)';
+    g.fillRect(0, 0, S, S);
+    g.fillStyle = dark ? '#2a1f31' : '#f8fdf4';
+    g.fillRect(pad, pad, inner, inner);
+    g.fillStyle = dark ? '#54476a' : '#cbe6d6';
+    g.fillRect(pad, pad, inner, 1);
+    g.fillRect(pad, pad + inner - 1, inner, 1);
+    g.fillRect(pad, pad, 1, inner);
+    g.fillRect(pad + inner - 1, pad, 1, inner);
+    /* 지금 보이는 화면 범위 */
+    g.fillStyle = dark ? 'rgba(255,233,240,0.12)' : 'rgba(74,47,34,0.09)';
+    g.fillRect(Math.round(mx(G.camX - VW / 2)), Math.round(my(G.camY - VH / 2)),
+      Math.round(VW * sc) + 1, Math.round(VH * sc) + 1);
+    /* 특별 보상 (금색) */
+    for (var i = 0; i < rewards.length; i++) {
+      var r = rewards[i];
+      var rx = Math.round(mx(r.x)), ry = Math.round(my(r.y));
+      g.fillStyle = '#4a2f22';
+      g.fillRect(rx - 2, ry - 2, 5, 5);
+      g.fillStyle = '#ffcf5c';
+      g.fillRect(rx - 1, ry - 1, 3, 3);
+    }
+    /* 보스 (빨강, 깜박임) */
+    if (boss) {
+      var bx = Math.round(mx(boss.x)), by = Math.round(my(boss.y));
+      g.fillStyle = '#4a2f22';
+      g.fillRect(bx - 3, by - 3, 7, 7);
+      g.fillStyle = (Math.floor(G.t * 4) % 2 === 0) ? '#ff4f6d' : '#c22a45';
+      g.fillRect(bx - 2, by - 2, 5, 5);
+    }
+    /* 나 (핑크) */
+    var pxp = Math.round(mx(player.x)), pyp = Math.round(my(player.y));
+    g.fillStyle = dark ? '#2a1d24' : '#ffffff';
+    g.fillRect(pxp - 3, pyp - 3, 7, 7);
+    g.fillStyle = '#ff5f8d';
+    g.fillRect(pxp - 2, pyp - 2, 5, 5);
+  }
+
+  /* ═══════════ 화면 밖 특별 보상 화살표 ═══════════ */
+  var arrowA = 0;
+  var arrowDbg = { shown: false, x: 0, y: 0, ang: 0, inside: false };
+
+  function rewardTarget() {
+    for (var i = 0; i < rewards.length; i++) {
+      if (rewards[i].k === 'chest') return rewards[i];
+    }
+    return null;
+  }
+
+  function drawRewardArrow() {
+    var r = rewardTarget();
+    var hw = VW / 2 - 12, hh = VH / 2 - 20;
+    var dx = 0, dy = 0, inside = false;
+    if (r) {
+      dx = R2(r.x - G.camX);
+      dy = R2(r.y - G.camY);
+      inside = Math.abs(dx) < hw && Math.abs(dy) < hh;
+    }
+    var want = (r && !inside) ? 1 : 0;
+    arrowA += (want - arrowA) * 0.2;
+    if (want === 0 && arrowA < 0.03) arrowA = 0;
+    arrowDbg = { shown: arrowA > 0.05, x: 0, y: 0, ang: 0, inside: inside };
+    if (arrowA <= 0.02 || !r) return;
+
+    var ang = Math.atan2(dy, dx);
+    var ca = Math.cos(ang), sa = Math.sin(ang);
+    var lim = Math.min(hw / Math.max(0.0001, Math.abs(ca)), hh / Math.max(0.0001, Math.abs(sa)));
+    var ax = VW / 2 + ca * lim;
+    var ay = VH / 2 + sa * lim;
+    arrowDbg.x = Math.round(ax);
+    arrowDbg.y = Math.round(ay);
+    arrowDbg.ang = Math.round(ang * 100) / 100;
+
+    ctx.save();
+    ctx.translate(ax, ay);
+    ctx.rotate(ang);
+    ctx.globalAlpha = arrowA;
+    var i2;
+    /* 테두리 (어두운 픽셀) */
+    ctx.fillStyle = dark ? '#2a1d24' : '#4a2f22';
+    ctx.fillRect(-8.5, -3.4, 12, 6.8);
+    for (i2 = 0; i2 <= 7; i2++) {
+      ctx.fillRect(1 + i2, -i2 - 1.2, 1.6, i2 * 2 + 2.4);
+    }
+    /* 금빛 화살대 + 화살촉 */
+    ctx.fillStyle = '#ffcf5c';
+    ctx.fillRect(-7.5, -1.9, 11, 3.8);
+    for (i2 = 0; i2 <= 6; i2++) {
+      ctx.fillRect(1 + i2, -i2, 1.4, i2 * 2);
+    }
+    ctx.fillStyle = '#ffe9a8';
+    ctx.fillRect(-6.5, -0.8, 9, 1.4);
+    ctx.fillStyle = '#e0a02c';
+    ctx.fillRect(-8, -1.9, 1.4, 3.8);
+    ctx.restore();
+
+    ctx.globalAlpha = arrowA;
+    ctx.fillStyle = dark ? '#ffe9f0' : '#4a2f22';
+    ctx.font = '6px Galmuri11Web, Galmuri11, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('보상', Math.round(ax - ca * 18), Math.round(ay - sa * 18 + 2));
+    ctx.textAlign = 'left';
+    ctx.globalAlpha = 1;
+  }
+
+  function R2(v) { return Math.round(v * 100) / 100; }
+
   /* ═══════════ 루프 ═══════════ */
   var lastT = 0;
 
@@ -2120,6 +2494,7 @@
       updateOver(dt);
     }
 
+    syncMapDock(false);
     render();
     requestAnimationFrame(frame);
   }
@@ -2137,6 +2512,7 @@
           saveStr(KEY.char, chosenChar);
           sfx('select');
           drawCharPreviews();
+          renderCharStats();
         });
       })(chars[i]);
     }
@@ -2153,8 +2529,10 @@
       $('titleScreen').hidden = false;
       G.mode = 'title';
       $('hud').hidden = true;
+      bgmStop();
       refreshBestTexts();
       drawCharPreviews();
+      renderCharStats();
     });
 
     var skip = $('skipBtn');
@@ -2172,7 +2550,9 @@
       $('titleScreen').hidden = false;
       G.mode = 'title';
       $('hud').hidden = true;
+      bgmStop();
       refreshBestTexts();
+      renderCharStats();
     });
 
     var endRunBtn = $('endRunBtn');
@@ -2184,6 +2564,29 @@
     var mute = $('muteBtn');
     if (mute) mute.addEventListener('click', function () { toggleMute(); });
 
+    var mapBtn = $('mapBtn');
+    if (mapBtn) mapBtn.addEventListener('click', function (e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      toggleMap();
+    });
+
+    var bgmBtn = $('bgmToggleBtn');
+    if (bgmBtn) bgmBtn.addEventListener('click', function (e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      toggleBgm();
+    });
+
+    var vol = $('bgmVol');
+    if (vol) {
+      var onVol = function () {
+        var v = Number(vol.value);
+        if (isNaN(v)) v = 45;
+        setBgmVolume(v / 100);
+      };
+      vol.addEventListener('input', onVol);
+      vol.addEventListener('change', onVol);
+    }
+
     canvas.addEventListener('pointerdown', onPointerDown);
     canvas.addEventListener('pointermove', onPointerMove);
     canvas.addEventListener('pointerup', onPointerUp);
@@ -2194,9 +2597,11 @@
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('resize', function () { resize(); });
     window.addEventListener('blur', function () {
+      clearInput();
       if (G.mode === 'playing') togglePause();
     });
     document.addEventListener('visibilitychange', function () {
+      clearInput();
       if (document.hidden && G.mode === 'playing') togglePause();
     });
   }
@@ -2253,6 +2658,59 @@
     }
   }
 
+  /* ═══════════ 캐릭터 능력치 미리보기 (실제 게임 값 그대로) ═══════════ */
+  function charInfo(ch) {
+    var p = makePlayer(ch);
+    var wid = null;
+    for (var k in p.weapons) {
+      if (p.weapons.hasOwnProperty(k)) { wid = k; break; }
+    }
+    var w = wid ? WEAPONS[wid] : null;
+    var isDog = p.char === 'dog';
+    return {
+      ch: p.char,
+      name: isDog ? '시바견' : '치즈냥',
+      tag: isDog ? '튼튼 · 자석 넓음' : '발 빠름',
+      weaponId: wid,
+      weapon: w ? w.name : '',
+      speed: p.baseSpeed,
+      hp: p.baseHp,
+      magnet: p.baseMagnet
+    };
+  }
+
+  /* 게이지 최대값 — 두 캐릭터 중 큰 값보다 조금 위 (표시 수치는 게임 값 그대로) */
+  var STAT_MAX = { speed: 70, hp: 160, magnet: 70 };
+
+  function setStatBar(barId, valId, v, max) {
+    var b = $(barId);
+    if (b) b.style.width = Math.round(clamp(v / max, 0.08, 1) * 100) + '%';
+    var n = $(valId);
+    if (n) n.textContent = String(v);
+  }
+
+  function renderCharStats() {
+    var info = charInfo(chosenChar);
+    if ($('statWeapon')) $('statWeapon').textContent = info.weapon;
+    if ($('statTag')) $('statTag').textContent = info.tag;
+    setStatBar('barSpeed', 'valSpeed', info.speed, STAT_MAX.speed);
+    setStatBar('barHp', 'valHp', info.hp, STAT_MAX.hp);
+    setStatBar('barMag', 'valMag', info.magnet, STAT_MAX.magnet);
+    var c = $('statWeaponIcon');
+    if (c) {
+      var g = c.getContext('2d');
+      var sprName = (info.weaponId && WEAPONS[info.weaponId]) ? WEAPONS[info.weaponId].spr : 'churu';
+      var s = SPR[sprName] || SPR.churu;
+      if (g && s) {
+        g.clearRect(0, 0, c.width, c.height);
+        g.imageSmoothingEnabled = false;
+        var sc = Math.max(2, Math.floor(Math.min((c.width - 6) / s.w, (c.height - 6) / s.h)));
+        var ww = s.w * sc, hh = s.h * sc;
+        g.drawImage(s.canvas, 0, 0, s.w, s.h, Math.round((c.width - ww) / 2), Math.round((c.height - hh) / 2), ww, hh);
+      }
+    }
+  }
+
   /* ═══════════ 시작 ═══════════ */
   function init() {
     muted = loadStr(KEY.muted, '0') === '1';
@@ -2266,7 +2724,10 @@
     buildHearts();
     updateMuteBtn();
     bindUI();
+    bgmInit();
+    mapInit();
     drawCharPreviews();
+    renderCharStats();
     drawPauseChar();
     refreshBestTexts();
     $('hud').hidden = true;
@@ -2320,7 +2781,25 @@
       recomputePassives();
     },
     buildCards: buildCards,
-    mkCards: function () { var cs = buildCards(); return cs.map(function (c) { return c.type + ':' + (c.id || ''); }); }
+    mkCards: function () { var cs = buildCards(); return cs.map(function (c) { return c.type + ':' + (c.id || ''); }); },
+    /* 검증용 */
+    view: function () { return { K: K, VW: Math.round(VW * 10) / 10, VH: Math.round(VH * 10) / 10, CSSW: CSSW, CSSH: CSSH, DPR: DPR }; },
+    charInfo: charInfo,
+    potatoRadius: potatoRadius,
+    getArrow: function () { return { a: Math.round(arrowA * 100) / 100, shown: arrowDbg.shown, x: arrowDbg.x, y: arrowDbg.y, ang: arrowDbg.ang, inside: arrowDbg.inside }; },
+    sfx: sfx,
+    sfxCounts: function () { return sfxCount; },
+    resetSfx: function () { sfxCount = {}; lastSfx = {}; },
+    toggleMap: toggleMap,
+    mapState: function () { var w = $('mapWrap'); return { on: mapOn, hidden: w ? !!w.hidden : null, dockHidden: $('mapDock') ? !!$('mapDock').hidden : null }; },
+    bgmState: function () { return { on: bgmOn, vol: bgmVol, muted: muted, el: !!bgmEl, playing: !!(bgmEl && bgmEl.paused === false) }; },
+    toggleBgm: toggleBgm,
+    toggleMute: toggleMute,
+    clearInput: clearInput,
+    keysRef: function () { return keys; },
+    setBgmVolume: setBgmVolume,
+    potatoFire: function (lv) { WEAPONS.potato.fire(lv || 1); },
+    aura: function () { return { R: potatoRadius(), mode: G.mode, t: G.t }; }
   };
 
   if (document.readyState === 'loading') {
