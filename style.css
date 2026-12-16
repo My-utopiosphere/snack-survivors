@@ -697,6 +697,7 @@ canvas#game {
   font-size: 10px;
   line-height: 1.45;
   color: var(--ink-soft);
+  padding-right: 26px;
 }
 
 .card-badge {
@@ -713,16 +714,17 @@ canvas#game {
 
 .card-key {
   position: absolute;
-  right: 7px;
+  right: 8px;
   top: 50%;
   transform: translateY(-50%);
-  font-size: 9px;
+  font-size: 10px;
   line-height: 1;
-  color: var(--ink-soft);
+  color: var(--ink);
   background: var(--panel);
   border: 2px solid var(--line);
   border-radius: 3px;
-  padding: 2px 3px 1px;
+  padding: 3px 4px 2px;
+  box-shadow: 0 2px 0 var(--line);
 }
 
 /* ── 결과 ───────────────────────────────────── */
