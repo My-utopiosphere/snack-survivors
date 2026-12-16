@@ -2448,9 +2448,14 @@
 
     var ang = Math.atan2(dy, dx);
     var ca = Math.cos(ang), sa = Math.sin(ang);
-    var lim = Math.min(hw / Math.max(0.0001, Math.abs(ca)), hh / Math.max(0.0001, Math.abs(sa)));
-    var ax = VW / 2 + ca * lim;
-    var ay = VH / 2 + sa * lim;
+    /* 화면 가장자리 — 위쪽은 HUD·보스 바를 피해 조금 더 안쪽에 둔다 */
+    var ccx = VW / 2, ccy = VH / 2 + 4;
+    var padSide = 16, padTop = 50, padBottom = 26;
+    var limX = (dx >= 0 ? (VW - padSide - ccx) : (ccx - padSide)) / Math.max(0.0001, Math.abs(ca));
+    var limY = (dy >= 0 ? (VH - padBottom - ccy) : (ccy - padTop)) / Math.max(0.0001, Math.abs(sa));
+    var lim = Math.min(limX, limY);
+    var ax = ccx + ca * lim;
+    var ay = ccy + sa * lim;
     arrowDbg.x = Math.round(ax);
     arrowDbg.y = Math.round(ay);
     arrowDbg.ang = Math.round(ang * 100) / 100;
@@ -2539,6 +2544,8 @@
       $('titleScreen').hidden = false;
       G.mode = 'title';
       $('hud').hidden = true;
+      $('bossBarWrap').hidden = true;
+      $('bossWarn').hidden = true;
       bgmStop();
       refreshBestTexts();
       drawCharPreviews();
@@ -2560,6 +2567,8 @@
       $('titleScreen').hidden = false;
       G.mode = 'title';
       $('hud').hidden = true;
+      $('bossBarWrap').hidden = true;
+      $('bossWarn').hidden = true;
       bgmStop();
       refreshBestTexts();
       renderCharStats();
