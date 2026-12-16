@@ -7,7 +7,7 @@
    다음 순서인 내장 'Galmuri11' 이 그대로 쓰입니다. */
 @font-face {
   font-family: 'Galmuri11Web';
-  src: url('fonts/Galmuri11.woff2') format('woff2');
+  src: local('Galmuri11'), url('fonts/Galmuri11.woff2') format('woff2');
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -15,7 +15,7 @@
 
 @font-face {
   font-family: 'Galmuri11Web';
-  src: url('fonts/Galmuri11-Bold.woff2') format('woff2');
+  src: local('Galmuri11 Bold'), local('Galmuri11-Bold'), url('fonts/Galmuri11-Bold.woff2') format('woff2');
   font-weight: 700;
   font-style: normal;
   font-display: swap;
