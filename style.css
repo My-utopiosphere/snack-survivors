@@ -653,7 +653,8 @@ canvas#game {
 }
 
 .big-btn,
-.ghost-btn {
+.ghost-btn,
+.end-btn {
   display: block;
   width: 100%;
   font-family: var(--font-pixel);
@@ -1009,13 +1010,17 @@ canvas#game {
 .map-dock {
   position: absolute;
   right: 10px;
-  bottom: calc(12px + var(--safe-b));
+  top: calc(70px + env(safe-area-inset-top, 0px));
   z-index: 6;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 5px;
   pointer-events: none;
+}
+
+.boss-bar-wrap:not([hidden]) ~ .map-dock {
+  top: calc(108px + env(safe-area-inset-top, 0px));
 }
 
 .map-dock[hidden] { display: none; }

@@ -560,7 +560,7 @@
     },
     collar: {
       name: '자석 목줄', spr: 'heart', max: 3,
-      desc: function (lv) { return '하트를 끌어오는 범위가 넓어져요 (+16)'; }
+      desc: function (lv) { return '하트를 끌어오는 범위가 넓어져요 (+18)'; }
     },
     jelly: {
       name: '발바닥 젤리', spr: 'potato', max: 3,
@@ -2569,6 +2569,8 @@
       $('hud').hidden = true;
       $('bossBarWrap').hidden = true;
       $('bossWarn').hidden = true;
+      $('hint').hidden = true;
+      G.hintT = 0;
       bgmStop();
       refreshBestTexts();
       renderCharStats();
