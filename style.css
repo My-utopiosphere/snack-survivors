@@ -703,6 +703,49 @@ canvas#game {
   color: var(--ink-soft);
 }
 
+/* ── 일시정지: 게임 배속 ───────────────────── */
+.speed-box {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.speed-k {
+  flex: 0 0 auto;
+  font-size: 10px;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.speed-segs {
+  flex: 1 1 auto;
+  display: flex;
+  gap: 5px;
+}
+
+.speed-seg {
+  flex: 1 1 0;
+  min-width: 0;
+  font-family: var(--font-pixel);
+  font-size: 11px;
+  line-height: 1;
+  color: var(--ink);
+  background: var(--cream-deep);
+  border: 2px solid var(--line);
+  border-radius: 5px;
+  padding: 10px 2px 9px;
+  box-shadow: 0 3px 0 var(--line);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.speed-seg:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--line); }
+.speed-seg.is-on {
+  color: #4a2f22;
+  background: var(--gold);
+}
+
 /* ── 일시정지: 소리 설정 ───────────────────── */
 .sound-box {
   margin-top: 12px;
@@ -1006,7 +1049,7 @@ canvas#game {
   image-rendering: pixelated;
 }
 
-/* ── 미니맵 ─────────────────────────────────── */
+/* ── 미니맵 · 게임 배속 ─────────────────────── */
 .map-dock {
   position: absolute;
   right: 10px;
@@ -1024,6 +1067,39 @@ canvas#game {
 }
 
 .map-dock[hidden] { display: none; }
+
+.dock-btns {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* 누르면 1× → 1.5× → 2× → 3× → 1× 순환 (최대 3배속) */
+.speed-toggle {
+  pointer-events: auto;
+  font-family: var(--font-pixel);
+  font-size: 11px;
+  line-height: 1;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 5px;
+  color: var(--ink);
+  background: var(--panel);
+  border: 2px solid var(--line);
+  border-radius: 5px;
+  box-shadow: 0 3px 0 var(--shadow);
+  cursor: pointer;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.92;
+}
+
+.speed-toggle:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--shadow); }
+.speed-toggle.is-fast {
+  color: #4a2f22;
+  background: var(--gold);
+  opacity: 1;
+}
 
 .mini-map {
   width: 104px;

@@ -251,6 +251,44 @@
     if (s) s.value = String(Math.round(bgmVol * 100));
   }
 
+  /* ═══════════ 게임 배속 (최대 3배속) ═══════════ */
+  var SPEEDS = [1, 1.5, 2, 3];
+  var speedIdx = 0, gameSpeed = 1;   /* 기본 1배속, 페이지를 새로 열면 다시 1배속 */
+
+  function speedLabel(mul) { return String(mul) + '×'; }
+
+  function updateSpeedUi() {
+    var b = $('speedBtn');
+    if (b) {
+      b.textContent = speedLabel(gameSpeed);
+      if (gameSpeed > 1) b.classList.add('is-fast'); else b.classList.remove('is-fast');
+      b.setAttribute('aria-label', '게임 배속 바꾸기 (지금 ' + speedLabel(gameSpeed) + ')');
+      b.setAttribute('title', '게임 배속 ' + speedLabel(gameSpeed) + ' (누르면 다음 배속 · T)');
+    }
+    var segs = document.querySelectorAll('.speed-seg');
+    for (var i = 0; i < segs.length; i++) {
+      var v = Number(segs[i].getAttribute('data-speed'));
+      var on = Math.abs(v - gameSpeed) < 0.001;
+      if (on) segs[i].classList.add('is-on'); else segs[i].classList.remove('is-on');
+      segs[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  }
+
+  function setSpeedIndex(i) {
+    speedIdx = ((i % SPEEDS.length) + SPEEDS.length) % SPEEDS.length;
+    gameSpeed = SPEEDS[speedIdx];
+    updateSpeedUi();
+    sfx('select');
+  }
+
+  function setSpeed(mul) {
+    var idx = SPEEDS.indexOf(Number(mul));
+    if (idx < 0) return;   /* 목록에 없는 배속은 무시 (최대 3배속) */
+    setSpeedIndex(idx);
+  }
+
+  function cycleSpeed() { setSpeedIndex(speedIdx + 1); }
+
   /* ═══════════ 저장 ═══════════ */
   var KEY = {
     bestTime: 'ss_best_time',
@@ -1354,6 +1392,8 @@
     }
     if (k === 'Escape' || k === 'p' || k === 'P') togglePause();
     if (k === 'm' || k === 'M') toggleMute();
+    /* 배속 버튼과 같은 순환: 1× → 1.5× → 2× → 3× (누르고 있을 때 연속으로 돌지 않게 repeat은 무시) */
+    if ((k === 't' || k === 'T') && !e.repeat && (G.mode === 'playing' || G.mode === 'paused' || G.mode === 'levelup')) cycleSpeed();
     if (G.mode === 'playing' && !G.moved) markMoved();
   }
   function onKeyUp(e) { keys[e.key] = false; }
@@ -2496,15 +2536,30 @@
 
   /* ═══════════ 루프 ═══════════ */
   var lastT = 0;
+  var MAX_FRAME_DT = 0.05;   /* 프레임 간격 상한 — 탭이 백그라운드였다 돌아와도 폭주하지 않게 */
+  var MAX_STEP_DT = 0.034;   /* 시뮬레이션 한 단계의 상한 — 배속을 올려도 잘게 나눠 실행 */
+
+  /* 배속을 곱한 게임 시간만큼 update를 돌리되,
+     한 단계가 너무 길어져 총알·적이 서로를 건너뛰지 않도록 잘게 나눈다 */
+  function stepPlaying(dt) {
+    var total = dt * gameSpeed;
+    if (total <= 0) return;
+    var steps = Math.max(1, Math.ceil(total / MAX_STEP_DT - 1e-9));
+    var step = total / steps;
+    for (var i = 0; i < steps; i++) {
+      if (G.mode !== 'playing') break;
+      update(step);
+    }
+  }
 
   function frame(ts) {
     var now = (typeof ts === 'number') ? ts : nowMs();
     if (!lastT) lastT = now;
-    var dt = clamp((now - lastT) / 1000, 0, 0.05);
+    var dt = clamp((now - lastT) / 1000, 0, MAX_FRAME_DT);
     lastT = now;
 
     if (G.mode === 'playing') {
-      update(dt);
+      stepPlaying(dt);
     } else if (G.mode === 'over') {
       updateOver(dt);
     }
@@ -2591,6 +2646,22 @@
       toggleMap();
     });
 
+    var speedBtn = $('speedBtn');
+    if (speedBtn) speedBtn.addEventListener('click', function (e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      cycleSpeed();
+    });
+
+    var speedSegs = document.querySelectorAll('.speed-seg');
+    for (i = 0; i < speedSegs.length; i++) {
+      (function (el) {
+        el.addEventListener('click', function (e) {
+          if (e && e.stopPropagation) e.stopPropagation();
+          setSpeed(el.getAttribute('data-speed'));
+        });
+      })(speedSegs[i]);
+    }
+
     var bgmBtn = $('bgmToggleBtn');
     if (bgmBtn) bgmBtn.addEventListener('click', function (e) {
       if (e && e.stopPropagation) e.stopPropagation();
@@ -2617,13 +2688,14 @@
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('resize', function () { resize(); });
+    /* 창 전환·탭 숨김으로 자동 일시정지하지 않는다.
+       다만 포커스를 잃는 순간 눌려 있던 키·조이스틱은 풀어 캐릭터가 계속 걸어가지 않게 한다. */
     window.addEventListener('blur', function () {
       clearInput();
-      if (G.mode === 'playing') togglePause();
     });
     document.addEventListener('visibilitychange', function () {
       clearInput();
-      if (document.hidden && G.mode === 'playing') togglePause();
+      lastT = 0;   /* 돌아왔을 때 그동안의 시간 간격이 한꺼번에 들어오지 않게 */
     });
   }
 
@@ -2744,6 +2816,7 @@
     resize();
     buildHearts();
     updateMuteBtn();
+    updateSpeedUi();
     bindUI();
     bgmInit();
     mapInit();
@@ -2819,6 +2892,17 @@
     clearInput: clearInput,
     keysRef: function () { return keys; },
     setBgmVolume: setBgmVolume,
+    speed: function () { return gameSpeed; },
+    speeds: function () { return SPEEDS.slice(); },
+    cycleSpeed: cycleSpeed,
+    setSpeed: setSpeed,
+    speedState: function () {
+      var b = $('speedBtn');
+      var on = [];
+      var segs = document.querySelectorAll('.speed-seg');
+      for (var si = 0; si < segs.length; si++) if (segs[si].classList.contains('is-on')) on.push(segs[si].getAttribute('data-speed'));
+      return { mul: gameSpeed, idx: speedIdx, text: b ? b.textContent : null, fast: b ? b.classList.contains('is-fast') : false, segOn: on };
+    },
     potatoFire: function (lv) { WEAPONS.potato.fire(lv || 1); },
     aura: function () { return { R: potatoRadius(), mode: G.mode, t: G.t }; }
   };

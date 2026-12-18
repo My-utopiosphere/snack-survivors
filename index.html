@@ -141,6 +141,15 @@
         <button id="resumeBtn" class="big-btn" type="button">계속하기 ▶</button>
         <button id="endRunBtn" class="end-btn" type="button">여기까지만 하기</button>
         <button id="quitBtn" class="ghost-btn" type="button">기록 없이 나가기</button>
+        <div class="speed-box" role="group" aria-label="게임 배속">
+          <span class="speed-k">게임 배속</span>
+          <div class="speed-segs">
+            <button class="speed-seg is-on" type="button" data-speed="1" aria-pressed="true">1×</button>
+            <button class="speed-seg" type="button" data-speed="1.5" aria-pressed="false">1.5×</button>
+            <button class="speed-seg" type="button" data-speed="2" aria-pressed="false">2×</button>
+            <button class="speed-seg" type="button" data-speed="3" aria-pressed="false">3×</button>
+          </div>
+        </div>
         <div class="sound-box">
           <button id="bgmToggleBtn" class="sound-btn" type="button">🎵 음악 켜짐</button>
           <label class="vol-wrap">
@@ -155,9 +164,12 @@
     <button id="skipBtn" class="skip-btn" type="button" hidden>건너뛰기 ▶▶</button>
     <div id="hint" class="hint" hidden>화면을 드래그해서 이동!</div>
 
-    <!-- ── 미니맵 (표시/숨김 토글) ── -->
+    <!-- ── 미니맵 · 게임 배속 (최대 3배속) ── -->
     <div id="mapDock" class="map-dock">
-      <button id="mapBtn" class="map-toggle is-on" type="button" aria-label="미니맵 표시/숨기기" title="미니맵" aria-pressed="true">🗺</button>
+      <div class="dock-btns">
+        <button id="speedBtn" class="speed-toggle" type="button" aria-label="게임 배속 바꾸기 (지금 1×)" title="게임 배속 1× (누르면 다음 배속 · T)">1×</button>
+        <button id="mapBtn" class="map-toggle is-on" type="button" aria-label="미니맵 표시/숨기기" title="미니맵" aria-pressed="true">🗺</button>
+      </div>
       <div id="mapWrap" class="mini-map" hidden>
         <canvas id="miniMap" width="192" height="192" aria-label="미니맵"></canvas>
       </div>
