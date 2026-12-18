@@ -2552,6 +2552,132 @@
     }
   }
 
+  /* ═══════════ PC 한정 백그라운드 계속 진행 ═══════════
+     숨겨진 탭·가려진 창에서는 브라우저가 requestAnimationFrame을 멈추므로,
+     PC에서는 Web Worker 타이머로 게임 시간을 이어 간다.
+     휴대폰·태블릿에서는 배터리를 아끼려고 기존처럼 숨기면 멈춘다. */
+  var BG_TICK_MS = 100;
+  var BG_MAX_DT = 5.0;       /* 타이머가 오래 멈춰 있었을 때 한 tick에 진행할 최대 시간(초) */
+  var bgTimerOn = false;
+  var bgLastT = 0;
+  var bgWorker = null;
+  var bgWorkerUrl = null;
+  var bgUseFallback = false;
+  var bgIntervalId = null;
+
+  function isDesktopBgAllowed() {
+    try {
+      var ua = (window.navigator && window.navigator.userAgent) || '';
+      if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return false;
+      var coarse = false;
+      if (window.matchMedia) {
+        var mq = window.matchMedia('(pointer: coarse)');
+        coarse = !!(mq && mq.matches);
+      }
+      var w = (typeof window.innerWidth === 'number') ? window.innerWidth : 1024;
+      if (coarse && w <= 900) return false;
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function bgWorkerSource() {
+    return 'var id=null;onmessage=function(e){var d=e&&e.data;' +
+      'if(d==="start"){if(id===null)id=setInterval(function(){postMessage("tick");},' + BG_TICK_MS + ');}' +
+      'else if(d==="stop"){if(id!==null){clearInterval(id);id=null;}}};';
+  }
+
+  function startBgFallback() {
+    if (bgIntervalId !== null) return;
+    if (typeof setInterval !== 'function') return;
+    bgIntervalId = setInterval(onBgTick, BG_TICK_MS);
+  }
+
+  function stopBgFallback() {
+    if (bgIntervalId !== null) {
+      try { clearInterval(bgIntervalId); } catch (e) {}
+      bgIntervalId = null;
+    }
+  }
+
+  function ensureBgWorker() {
+    if (bgUseFallback) return null;
+    if (bgWorker) return bgWorker;
+    try {
+      if (typeof Worker === 'undefined' || typeof Blob === 'undefined' ||
+          typeof URL === 'undefined' || !URL.createObjectURL) {
+        bgUseFallback = true;
+        return null;
+      }
+      var blob = new Blob([bgWorkerSource()], { type: 'application/javascript' });
+      bgWorkerUrl = URL.createObjectURL(blob);
+      var w = new Worker(bgWorkerUrl);
+      bgWorker = w;
+      w.onmessage = function () { onBgTick(); };
+      w.onerror = function () {
+        /* Worker를 만들 수 없는 환경(보안 정책 등)에서는 setInterval로 대신한다 */
+        bgUseFallback = true;
+        try { w.terminate(); } catch (e) {}
+        if (bgWorker === w) bgWorker = null;
+        if (bgWorkerUrl) { try { URL.revokeObjectURL(bgWorkerUrl); } catch (e2) {} bgWorkerUrl = null; }
+        if (bgTimerOn) { stopBgFallback(); startBgFallback(); }
+      };
+      return w;
+    } catch (e) {
+      bgUseFallback = true;
+      bgWorker = null;
+      return null;
+    }
+  }
+
+  function startBgTimer() {
+    if (bgTimerOn) return;
+    bgTimerOn = true;
+    bgLastT = nowMs();
+    var w = ensureBgWorker();
+    if (w) {
+      try { w.postMessage('start'); } catch (e) {}
+    } else {
+      startBgFallback();
+    }
+  }
+
+  function stopBgTimer() {
+    if (!bgTimerOn) return;
+    bgTimerOn = false;
+    if (bgWorker) {
+      try { bgWorker.postMessage('stop'); } catch (e) {}
+    }
+    stopBgFallback();
+  }
+
+  function onBgTick() {
+    if (!bgTimerOn || !document.hidden) return;
+    var now = nowMs();
+    var dt = (now - bgLastT) / 1000;
+    bgLastT = now;
+    if (dt <= 0) return;
+    if (dt > BG_MAX_DT) dt = BG_MAX_DT;
+    /* 레벨업 선택·일시정지·게임오버·타이틀에서는 멈춰서 사용자를 기다린다 */
+    if (G.mode === 'playing') stepPlaying(dt);
+  }
+
+  /* 탭이 다시 보이면 백그라운드 tick 이후의 자잘한 잔여 시간만 이어 받고,
+     다음 rAF 프레임부터는 lastT를 지금 시각으로 맞춰 이중 계산을 막는다 */
+  function finishBgTimer() {
+    if (!bgTimerOn) return false;
+    var now = nowMs();
+    var rest = (now - bgLastT) / 1000;
+    bgLastT = now;
+    stopBgTimer();
+    if (rest > 0 && G.mode === 'playing') {
+      if (rest > BG_MAX_DT) rest = BG_MAX_DT;
+      stepPlaying(rest);
+    }
+    return true;
+  }
+
   function frame(ts) {
     var now = (typeof ts === 'number') ? ts : nowMs();
     if (!lastT) lastT = now;
@@ -2559,7 +2685,8 @@
     lastT = now;
 
     if (G.mode === 'playing') {
-      stepPlaying(dt);
+      /* 숨겨진 탭에서 백그라운드 Worker 타이머가 도는 중이면 rAF 쪽은 건너뛰어 이중 계산을 막는다 */
+      if (!bgTimerOn) stepPlaying(dt);
     } else if (G.mode === 'over') {
       updateOver(dt);
     }
@@ -2695,7 +2822,19 @@
     });
     document.addEventListener('visibilitychange', function () {
       clearInput();
-      lastT = 0;   /* 돌아왔을 때 그동안의 시간 간격이 한꺼번에 들어오지 않게 */
+      if (document.hidden) {
+        /* PC에서는 숨겨진 동안에도 게임이 이어 돌아가게 한다 */
+        if (isDesktopBgAllowed()) {
+          startBgTimer();
+        } else {
+          stopBgTimer();
+          lastT = 0;
+        }
+      } else {
+        /* PC였다면 백그라운드 tick 뒤의 잔여 시간만 이어 받고, 모바일이었다면 기존처럼 초기화 */
+        if (finishBgTimer()) lastT = nowMs();
+        else lastT = 0;
+      }
     });
   }
 
@@ -2896,6 +3035,9 @@
     speeds: function () { return SPEEDS.slice(); },
     cycleSpeed: cycleSpeed,
     setSpeed: setSpeed,
+    isDesktopBgAllowed: isDesktopBgAllowed,
+    bgTick: onBgTick,
+    bgState: function () { return { on: bgTimerOn, lastT: bgLastT, worker: !!bgWorker, fallback: bgUseFallback, interval: bgIntervalId !== null, hidden: !!document.hidden, lastFrameT: lastT }; },
     speedState: function () {
       var b = $('speedBtn');
       var on = [];
