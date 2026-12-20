@@ -50,6 +50,13 @@
     <!-- ── 시작 화면 ── -->
     <div id="titleScreen" class="screen">
       <div class="panel title-panel">
+        <div class="title-topbar">
+          <div class="coin-chip" id="titleCoinChip" aria-label="보유 발바닥 코인">
+            <canvas class="coin-icon" data-coin width="34" height="34" aria-hidden="true"></canvas>
+            <span class="coin-chip-k">발바닥 코인</span>
+            <b id="titleCoinNum" class="coin-chip-v">0</b>
+          </div>
+        </div>
         <div class="logo">
           <span class="logo-top">러블리 도트 뱀서라이크</span>
           <h1 class="logo-main">간식<br>서바이버즈</h1>
@@ -57,57 +64,111 @@
         </div>
         <p class="tagline">무기가 아니라 <b>간식</b>을 던져요.<br>배고픈 냥멍이를 배불려 주세요!</p>
 
-        <div class="char-label">누구로 달릴까요?</div>
-        <div class="char-row">
-          <button class="char-card is-on" data-char="cat" type="button">
-            <canvas class="char-preview" data-char="cat" width="84" height="84"></canvas>
-            <span class="char-name">치즈냥</span>
-            <span class="char-desc">츄르(슬로우) · 연사 빠름</span>
-          </button>
-          <button class="char-card" data-char="dog" type="button">
-            <canvas class="char-preview" data-char="dog" width="84" height="84"></canvas>
-            <span class="char-name">시바견</span>
-            <span class="char-desc">개껌 부메랑 · 튼튼+자석</span>
-          </button>
+        <!-- 탭: 플레이 / 돌보기 -->
+        <div class="title-tabs" role="tablist" aria-label="타이틀 메뉴">
+          <button id="tabPlay" class="title-tab is-on" type="button" role="tab" aria-selected="true" aria-controls="tabPanelPlay">▶ 플레이</button>
+          <button id="tabCare" class="title-tab" type="button" role="tab" aria-selected="false" aria-controls="tabPanelCare">🐾 돌보기</button>
         </div>
 
-        <!-- 고른 캐릭터의 실제 게임 수치 -->
-        <div id="statPanel" class="stat-panel" aria-label="캐릭터 능력치">
-          <div class="sp-head">
-            <canvas id="statWeaponIcon" class="sp-icon" width="40" height="40" aria-label="시작 간식"></canvas>
-            <div class="sp-who">
-              <span class="sp-kicker">시작 간식</span>
-              <span id="statWeapon" class="sp-weapon">츄르 샷</span>
-            </div>
-            <span id="statTag" class="sp-tag">발 빠름</span>
+        <!-- 탭 1: 플레이 -->
+        <div id="tabPanelPlay" class="tab-panel" role="tabpanel" aria-labelledby="tabPlay">
+          <div class="char-label">누구로 달릴까요?</div>
+          <div class="char-row">
+            <button class="char-card is-on" data-char="cat" type="button">
+              <canvas class="char-preview" data-char="cat" width="84" height="84"></canvas>
+              <span class="char-name">치즈냥</span>
+              <span class="char-desc">츄르(슬로우) · 연사 빠름</span>
+              <span class="full-gauge" data-char="cat" aria-label="치즈냥 포만감"></span>
+              <span class="atk-mod" data-char="cat">공격력 +25%</span>
+            </button>
+            <button class="char-card is-locked" data-char="dog" type="button">
+              <span class="char-preview-wrap">
+                <canvas class="char-preview" data-char="dog" width="84" height="84"></canvas>
+                <span class="lock-overlay" id="dogLockOverlay">
+                  <span class="lock-ico">🔒</span>
+                  <span class="lock-msg">잠겨 있어요</span>
+                  <span class="lock-btn" id="dogUnlockPlay">100 코인으로 언락</span>
+                </span>
+              </span>
+              <span class="char-name">시바견</span>
+              <span class="char-desc">개껌 부메랑 · 튼튼+자석</span>
+              <span class="full-gauge" data-char="dog" aria-label="시바견 포만감"></span>
+              <span class="atk-mod" data-char="dog">공격력 +25%</span>
+            </button>
           </div>
-          <div class="sp-rows">
-            <div class="sp-row">
-              <span class="sp-k">이동 속도</span>
-              <div class="sp-bar"><i id="barSpeed" class="sp-fill sp-fill-spd"></i></div>
-              <span id="valSpeed" class="sp-v">62</span>
+
+          <!-- 고른 캐릭터의 실제 게임 수치 -->
+          <div id="statPanel" class="stat-panel" aria-label="캐릭터 능력치">
+            <div class="sp-head">
+              <canvas id="statWeaponIcon" class="sp-icon" width="40" height="40" aria-label="시작 간식"></canvas>
+              <div class="sp-who">
+                <span class="sp-kicker">시작 간식</span>
+                <span id="statWeapon" class="sp-weapon">츄르 샷</span>
+              </div>
+              <span id="statTag" class="sp-tag">발 빠름</span>
             </div>
-            <div class="sp-row">
-              <span class="sp-k">체력</span>
-              <div class="sp-bar"><i id="barHp" class="sp-fill sp-fill-hp"></i></div>
-              <span id="valHp" class="sp-v">120</span>
-            </div>
-            <div class="sp-row">
-              <span class="sp-k">자석 범위</span>
-              <div class="sp-bar"><i id="barMag" class="sp-fill sp-fill-mag"></i></div>
-              <span id="valMag" class="sp-v">40</span>
+            <div class="sp-rows">
+              <div class="sp-row">
+                <span class="sp-k">이동 속도</span>
+                <div class="sp-bar"><i id="barSpeed" class="sp-fill sp-fill-spd"></i></div>
+                <span id="valSpeed" class="sp-v">62</span>
+              </div>
+              <div class="sp-row">
+                <span class="sp-k">체력</span>
+                <div class="sp-bar"><i id="barHp" class="sp-fill sp-fill-hp"></i></div>
+                <span id="valHp" class="sp-v">120</span>
+              </div>
+              <div class="sp-row">
+                <span class="sp-k">자석 범위</span>
+                <div class="sp-bar"><i id="barMag" class="sp-fill sp-fill-mag"></i></div>
+                <span id="valMag" class="sp-v">40</span>
+              </div>
             </div>
           </div>
+
+          <button id="startBtn" class="big-btn" type="button">간식 들고 출발! ▶</button>
+
+          <div class="best-row">
+            <span>최고 생존 <b id="bestTimeText">0:00</b></span>
+            <span>최고 배불린 친구 <b id="bestFedText">0</b></span>
+          </div>
+          <div class="howto">이동 <b>드래그</b> · <b>WASD</b>/<b>방향키</b> &nbsp;|&nbsp; 공격은 자동!</div>
         </div>
 
-        <button id="startBtn" class="big-btn" type="button">간식 들고 출발! ▶</button>
-
-        <div class="best-row">
-          <span>최고 생존 <b id="bestTimeText">0:00</b></span>
-          <span>최고 배불린 친구 <b id="bestFedText">0</b></span>
+        <!-- 탭 2: 돌보기 -->
+        <div id="tabPanelCare" class="tab-panel" role="tabpanel" aria-labelledby="tabCare" hidden>
+          <div class="care-tip">사료 1개(15코인)를 주면 포만감이 1칸 올라요.<br>포만감 1칸마다 <b>공격력 +5%</b> · 0칸이면 <b>공격력 -10%</b></div>
+          <div class="care-list">
+            <div class="care-card" data-char="cat">
+              <div class="care-preview-wrap">
+                <canvas class="care-preview" data-char="cat" width="84" height="84"></canvas>
+              </div>
+              <span class="care-name">치즈냥</span>
+              <span class="full-gauge full-gauge-lg" data-char="cat" aria-label="치즈냥 포만감"></span>
+              <span class="care-full-num" data-full-num="cat">5 / 5</span>
+              <span class="atk-mod" data-char="cat">공격력 +25%</span>
+              <button class="feed-btn" id="feedCat" type="button" data-feed="cat">사료 주기 (15코인)</button>
+            </div>
+            <div class="care-card is-locked" data-char="dog">
+              <div class="care-preview-wrap">
+                <canvas class="care-preview" data-char="dog" width="84" height="84"></canvas>
+                <span class="lock-overlay" id="careDogLock">
+                  <span class="lock-ico">🔒</span>
+                  <span class="lock-msg">아직 없어요</span>
+                </span>
+              </div>
+              <span class="care-name">시바견</span>
+              <span class="full-gauge full-gauge-lg" data-char="dog" aria-label="시바견 포만감"></span>
+              <span class="care-full-num" data-full-num="dog">5 / 5</span>
+              <span class="atk-mod" data-char="dog">공격력 +25%</span>
+              <button class="feed-btn" id="feedDog" type="button" data-feed="dog" hidden>사료 주기 (15코인)</button>
+              <button class="unlock-btn" id="dogUnlockCare" type="button">시바견 데려오기 (100코인)</button>
+            </div>
+          </div>
+          <div class="care-foot">코인은 배부른 친구 <b>100마리마다 1개</b>,<br>보스를 물리칠 때마다 <b>15개</b>씩 모여요!</div>
         </div>
-        <div class="howto">이동 <b>드래그</b> · <b>WASD</b>/<b>방향키</b> &nbsp;|&nbsp; 공격은 자동!</div>
       </div>
+      <span class="title-version" id="titleVersion" aria-hidden="true">v2.1</span>
     </div>
 
     <!-- ── 레벨업 ── -->
@@ -145,6 +206,15 @@
           <div class="stat"><span class="s-k">배불린 친구</span><span class="s-v" id="resFed">0</span></div>
           <div class="stat"><span class="s-k">점수</span><span class="s-v" id="resScore">0</span></div>
         </div>
+        <div class="res-coins" aria-label="발바닥 코인 정산">
+          <div class="rc-head">
+            <canvas class="coin-icon" data-coin width="30" height="30" aria-hidden="true"></canvas>
+            <span class="rc-earned">발바닥 코인 <b id="resCoinEarn">+0</b></span>
+            <span class="rc-have">보유 <b id="resCoinNow">0</b></span>
+          </div>
+          <div class="rc-detail" id="resCoinDetail">배부른 친구 0마리 → +0 · 보스 0마리 → +0</div>
+          <div class="rc-full" id="resFullLine">포만감 1칸 소모 (4/5 남음)</div>
+        </div>
         <div class="res-best">최고 생존 <b id="resBest">0:00</b> · 최고 점수 <b id="resBestScore">0</b></div>
         <div class="res-btns">
           <button id="retryBtn" class="big-btn" type="button">다시 하기 ↺</button>
@@ -177,12 +247,13 @@
             <input id="bgmVol" class="vol" type="range" min="0" max="100" step="5" value="45" aria-label="배경음악 음량">
           </label>
         </div>
-        <p class="pause-note">여기까지만 하면 지금까지의 기록이 저장되고<br>간식이 와르르 쏟아지는 컷신이 나와요!</p>
+        <p class="pause-note">여기까지만 하면 기록과 발바닥 코인이 정산되고<br>간식이 와르르 쏟아지는 컷신이 나와요!<br>15초 안에 마치면 포만감은 그대로, 기록 없이 나가면 모두 그대로!</p>
       </div>
     </div>
 
     <button id="skipBtn" class="skip-btn" type="button" hidden>건너뛰기 ▶▶</button>
     <div id="hint" class="hint" hidden>화면을 드래그해서 이동!</div>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
     <!-- ── 미니맵 · 게임 배속 (최대 3배속) ── -->
     <div id="mapDock" class="map-dock">

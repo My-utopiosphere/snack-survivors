@@ -142,7 +142,8 @@
     shoot: 60, nom: 110, poof: 90, pop: 80, pick: 70,
     hurt: 200, level: 380, warn: 1200, boss: 600, balloon: 600,
     gameover: 600, start: 300, select: 90,
-    bossdown: 700, reward: 500, rewardHeart: 350
+    bossdown: 700, reward: 500, rewardHeart: 350,
+    feed: 160, unlock: 600
   };
 
   function sfx(name) {
@@ -182,6 +183,18 @@
       case 'rewardHeart':
         tone(1318, 0.06, 'triangle', 0.045, 1568);
         setTimeout(function () { tone(2093, 0.10, 'sine', 0.035, 2349); }, 60);
+        break;
+      /* 사료 먹이기 — 냠냠 두 음 */
+      case 'feed':
+        tone(520, 0.07, 'triangle', 0.05, 660);
+        setTimeout(function () { tone(700, 0.09, 'triangle', 0.05, 880); }, 70);
+        break;
+      /* 시바견 언락 — 올라가는 팡파레 */
+      case 'unlock':
+        tone(523, 0.09, 'square', 0.05, 659);
+        setTimeout(function () { tone(659, 0.09, 'square', 0.05, 784); }, 90);
+        setTimeout(function () { tone(784, 0.09, 'square', 0.05, 1046); }, 180);
+        setTimeout(function () { tone(1046, 0.18, 'triangle', 0.05, 1318); }, 270);
         break;
     }
   }
@@ -307,7 +320,11 @@
     char: 'ss_char',
     bgmOn: 'ss_bgm_on',
     bgmVol: 'ss_bgm_vol',
-    map: 'ss_mmap'
+    map: 'ss_mmap',
+    coins: 'ss_paw_coins',
+    dogUnlock: 'ss_dog_unlock',
+    fullCat: 'ss_full_cat',
+    fullDog: 'ss_full_dog'
   };
   function loadNum(k, d) {
     try {
@@ -325,6 +342,57 @@
   }
   function saveStr(k, v) {
     try { window.localStorage.setItem(k, v); } catch (e) { /* 저장 실패 무시 */ }
+  }
+
+  /* ═══════════ 메타 재화 · 돌보기 (발바닥 코인 / 포만감) ═══════════ */
+  var MAX_FULL = 5;           /* 포만감 최대 칸수 */
+  var FEED_COST = 15;         /* 사료 1개 = 15 발바닥 코인 */
+  var DOG_UNLOCK_COST = 100;  /* 시바견 언락 = 100 발바닥 코인 */
+  var COIN_PER_FED = 100;     /* 배부른 친구 100마리당 1코인 */
+  var COIN_PER_BOSS = 15;     /* 보스 처치 1마리당 15코인 */
+  var EARLY_END_SEC = 15;     /* 이 시간 안에 여기까지만 하면 포만감 미소모 */
+
+  var meta = {
+    coins: 0,
+    dogUnlocked: false,
+    fullness: { cat: MAX_FULL, dog: MAX_FULL }
+  };
+
+  function clampFull(n) {
+    n = Math.round(Number(n));
+    if (isNaN(n)) return 0;
+    return clamp(n, 0, MAX_FULL);
+  }
+
+  function loadMeta() {
+    meta.coins = Math.max(0, Math.floor(loadNum(KEY.coins, 0)));
+    meta.dogUnlocked = loadStr(KEY.dogUnlock, '0') === '1';
+    /* 처음 실행할 때는 두 캐릭터 모두 포만감 5칸(최대)에서 시작한다 */
+    meta.fullness.cat = clampFull(loadNum(KEY.fullCat, MAX_FULL));
+    meta.fullness.dog = clampFull(loadNum(KEY.fullDog, MAX_FULL));
+  }
+
+  function saveMeta() {
+    saveNum(KEY.coins, meta.coins);
+    saveStr(KEY.dogUnlock, meta.dogUnlocked ? '1' : '0');
+    saveNum(KEY.fullCat, meta.fullness.cat);
+    saveNum(KEY.fullDog, meta.fullness.dog);
+  }
+
+  function fullnessOf(ch) {
+    return clampFull(meta.fullness[ch === 'dog' ? 'dog' : 'cat']);
+  }
+
+  /* 포만감 → 공격력 배율: 1~5칸은 칸당 +5%, 0칸이면 -10% */
+  function fullnessAtkMul(ch) {
+    var f = fullnessOf(ch);
+    return f <= 0 ? 0.90 : 1 + f * 0.05;
+  }
+
+  function atkModInfo(ch) {
+    var f = fullnessOf(ch);
+    if (f <= 0) return { text: '공격력 -10%', cls: 'is-down', full: 0 };
+    return { text: '공격력 +' + (f * 5) + '%', cls: f >= MAX_FULL ? 'is-max' : 'is-up', full: f };
   }
 
   /* ═══════════ 스프라이트 그리기 ═══════════ */
@@ -426,7 +494,11 @@
     nextBossAt: 35,
     spawnT: 0,
     hintT: 0,
-    moved: false
+    moved: false,
+    bossKills: 0,       /* 이번 판에서 물리친 보스 수 (발바닥 코인 정산) */
+    earlyEnd: false,    /* 15초 안에 '여기까지만 하기'로 마쳤는지 */
+    settled: false,     /* 결과 화면 정산을 이미 했는지 */
+    settleInfo: null
   };
 
   var player = null;
@@ -460,6 +532,7 @@
       invulnDur: isDog ? 1.25 : 1.35,
       magnet: isDog ? 79 : 67,
       dmgMul: 1,
+      fullMul: fullnessAtkMul(isDog ? 'dog' : 'cat'),  /* 포만감에 따른 공격력 배율 */
       cdMul: isDog ? 1.0 : 0.85,
       projBonus: 0,
       invuln: 0,
@@ -490,7 +563,7 @@
     player.maxHp = newMax;
     if (gained > 0) player.hp = Math.min(newMax, player.hp + gained);
     else player.hp = clamp(player.maxHp * ratio, 1, newMax);
-    player.dmgMul = (1 + pouch * 0.14) * (1 + grow.atk * 0.10);
+    player.dmgMul = (1 + pouch * 0.14) * (1 + grow.atk * 0.10) * (player.fullMul || 1);
     player.magnet = (player.baseMagnet || 54) + collar * 10;
     player.speed = player.baseSpeed * (1 + jelly * 0.10 + grow.spd * 0.10);
     player.cdMul = Math.max(0.32, (player.baseCdMul || 1) * Math.pow(0.9, grow.cd));
@@ -881,6 +954,7 @@
     boss.st = 0;
     if (!boss.rewardDropped) {
       boss.rewardDropped = true;
+      G.bossKills = (G.bossKills || 0) + 1;   /* 보스 처치 1마리 → 15 발바닥 코인 */
       dropBossReward(boss.x, boss.y);
       sfx('bossdown');
     }
@@ -1478,6 +1552,7 @@
     sfx('hurt');
     if (player.hp <= 0) {
       player.hp = 0;
+      G.earlyEnd = false;   /* 게임오버는 항상 포만감 1칸 소모 */
       startGameOver();
     }
   }
@@ -1524,6 +1599,10 @@
     G.camX = player.x;
     G.camY = player.y;
     G.moved = false;
+    G.bossKills = 0;
+    G.earlyEnd = false;
+    G.settled = false;
+    G.settleInfo = null;
     over = { t: 0, phase: 0, spawned: false, inflate: 0, done: false, name: '' };
     chestState = { active: false, t: 0, tickT: 0, done: false, rewards: [], spinPool: [], xpBonus: 0, opened: 0 };
     lvLockUntil = 0;
@@ -1603,6 +1682,51 @@
     saveNum(KEY.bestScore, Math.max(bestScore, G.score));
     saveNum(KEY.totalFed, totalFed + G.fed);
     saveNum(KEY.runs, loadNum(KEY.runs, 0) + 1);
+
+    /* ── 발바닥 코인 · 포만감 정산 (이번 판에서 한 번만) ──
+       획득 = 배부른 친구 100마리당 1코인 + 보스 처치 1마리당 15코인.
+       '기록 없이 나가기'는 showResult를 타지 않으므로 지급·소모가 없다. */
+    if (!G.settled) {
+      G.settled = true;
+      var settleCh = (player && player.char === 'dog') ? 'dog' : 'cat';
+      var fedCoins = Math.floor(G.fed / COIN_PER_FED);
+      var bossKills = G.bossKills || 0;
+      var bossCoins = bossKills * COIN_PER_BOSS;
+      var earned = fedCoins + bossCoins;
+      var fullBefore = fullnessOf(settleCh);
+      var fullAfter = fullBefore;
+      var fullKept = false;
+      var fullMsg;
+      if (G.earlyEnd) {
+        /* 15초 안에 '여기까지만 하기' → 포만감 소모 없음 */
+        fullKept = true;
+        fullMsg = '15초 안에 마쳐서 포만감 유지 (' + fullAfter + '/' + MAX_FULL + ')';
+      } else if (fullBefore > 0) {
+        fullAfter = fullBefore - 1;
+        meta.fullness[settleCh] = fullAfter;
+        fullMsg = '포만감 1칸 소모 (' + fullAfter + '/' + MAX_FULL + ' 남음)';
+      } else {
+        meta.fullness[settleCh] = 0;
+        fullMsg = '포만감이 이미 0칸이에요 (공격력 -10%)';
+      }
+      meta.coins = Math.max(0, meta.coins) + earned;
+      saveMeta();
+      G.settleInfo = {
+        ch: settleCh, fedCoins: fedCoins, bossKills: bossKills, bossCoins: bossCoins,
+        earned: earned, fullBefore: fullBefore, fullAfter: fullAfter,
+        fullKept: fullKept, fullMsg: fullMsg
+      };
+    }
+    var si = G.settleInfo || { fedCoins: 0, bossKills: 0, bossCoins: 0, earned: 0, fullMsg: '', fullKept: false };
+    if ($('resCoinEarn')) $('resCoinEarn').textContent = '+' + si.earned;
+    if ($('resCoinNow')) $('resCoinNow').textContent = String(meta.coins);
+    if ($('resCoinDetail')) $('resCoinDetail').textContent = '배부른 친구 ' + G.fed + '마리 → +' + si.fedCoins + ' · 보스 ' + si.bossKills + '마리 → +' + si.bossCoins;
+    if ($('resFullLine')) {
+      $('resFullLine').textContent = si.fullMsg;
+      $('resFullLine').classList.toggle('is-kept', !!si.fullKept);
+    }
+    paintCoinCanvases();
+    updateMetaUi();
 
     $('resTime').textContent = fmtTime(G.t);
     $('resFed').textContent = String(G.fed);
@@ -1913,10 +2037,12 @@
     }
   }
 
-  /* 일시정지 → "여기까지만 하기": 바로 게임오버 컷신으로 넘어가며 기록도 저장된다 */
+  /* 일시정지 → "여기까지만 하기": 바로 게임오버 컷신으로 넘어가며 기록도 저장된다
+     단, 플레이 15초 안에 마쳤으면 포만감을 소모하지 않는다 */
   function endRunNow() {
     if (G.mode !== 'paused') return;
     $('pauseScreen').hidden = true;
+    G.earlyEnd = G.t < EARLY_END_SEC;
     startGameOver();
   }
 
@@ -2133,6 +2259,7 @@
           parts.push({ k: 'poof', x: boss.x, y: boss.y, r: 4, rMax: 30, life: 0.5, maxLife: 0.5 });
           if (!boss.rewardDropped) {
             boss.rewardDropped = true;
+            G.bossKills = (G.bossKills || 0) + 1;   /* 보스 처치 1마리 → 15 발바닥 코인 */
             dropBossReward(boss.x, boss.y);
             sfx('bossdown');
           }
@@ -3226,6 +3353,220 @@
     requestAnimationFrame(frame);
   }
 
+  /* ═══════════ 타이틀 UI: 발바닥 코인 · 플레이/돌보기 탭 ═══════════ */
+  var titleTab = 'play';
+  var toastTimer = null;
+
+  function toast(msg) {
+    var el = $('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.hidden = false;
+    el.classList.remove('is-pop');
+    void el.offsetWidth;
+    el.classList.add('is-pop');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.hidden = true; }, 2400);
+  }
+
+  /* 발바닥 코인 도트 스프라이트를 코인 칸 캔버스에 선명하게 그린다 */
+  function paintCoinCanvases() {
+    var list = document.querySelectorAll('canvas[data-coin]');
+    var s = SPR.paw_coin;
+    if (!s) return;
+    for (var i = 0; i < list.length; i++) {
+      var c = list[i];
+      var g = c.getContext('2d');
+      if (!g) continue;
+      g.clearRect(0, 0, c.width, c.height);
+      g.imageSmoothingEnabled = false;
+      var sc = Math.max(1, Math.floor(Math.min(c.width / s.w, c.height / s.h)));
+      var w = s.w * sc, h = s.h * sc;
+      g.drawImage(s.canvas, 0, 0, s.w, s.h, Math.round((c.width - w) / 2), Math.round((c.height - h) / 2), w, h);
+    }
+  }
+
+  function buildFullGauges() {
+    var list = document.querySelectorAll('.full-gauge');
+    for (var i = 0; i < list.length; i++) {
+      var el = list[i];
+      if (el.children.length === MAX_FULL) continue;
+      el.innerHTML = '';
+      for (var j = 0; j < MAX_FULL; j++) {
+        var cell = document.createElement('i');
+        cell.className = 'is-off';
+        el.appendChild(cell);
+      }
+    }
+  }
+
+  function renderFullGauges() {
+    var list = document.querySelectorAll('.full-gauge');
+    for (var i = 0; i < list.length; i++) {
+      var el = list[i];
+      var ch = el.getAttribute('data-char') === 'dog' ? 'dog' : 'cat';
+      var f = fullnessOf(ch);
+      for (var j = 0; j < el.children.length; j++) {
+        el.children[j].className = j < f ? 'is-on' : 'is-off';
+      }
+      el.setAttribute('aria-label', (ch === 'dog' ? '시바견' : '치즈냥') + ' 포만감 ' + f + '/' + MAX_FULL);
+    }
+    var nums = document.querySelectorAll('[data-full-num]');
+    for (var k = 0; k < nums.length; k++) {
+      var c2 = nums[k].getAttribute('data-full-num') === 'dog' ? 'dog' : 'cat';
+      nums[k].textContent = fullnessOf(c2) + ' / ' + MAX_FULL;
+    }
+  }
+
+  function renderAtkMods() {
+    var list = document.querySelectorAll('.atk-mod');
+    for (var i = 0; i < list.length; i++) {
+      var el = list[i];
+      var ch = el.getAttribute('data-char') === 'dog' ? 'dog' : 'cat';
+      var info = atkModInfo(ch);
+      el.textContent = info.text;
+      el.classList.remove('is-up', 'is-max', 'is-down');
+      el.classList.add(info.cls);
+    }
+  }
+
+  function renderCareButtons() {
+    var chs = ['cat', 'dog'];
+    for (var i = 0; i < chs.length; i++) {
+      (function (ch) {
+        var card = document.querySelector('.care-card[data-char="' + ch + '"]');
+        var btn = $(ch === 'dog' ? 'feedDog' : 'feedCat');
+        var unlocked = ch === 'cat' || meta.dogUnlocked;
+        var f = fullnessOf(ch);
+        var maxed = unlocked && f >= MAX_FULL;
+        var poor = unlocked && meta.coins < FEED_COST;
+        if (card) card.classList.toggle('is-locked', !unlocked);
+        if (btn) {
+          btn.hidden = !unlocked;
+          btn.disabled = !unlocked || maxed;
+          btn.classList.toggle('is-maxed', maxed);
+          btn.classList.toggle('is-poor', !maxed && poor);
+          if (maxed) btn.textContent = '포만감 만땅!';
+          else if (poor) btn.textContent = '사료 주기 (15코인) · 코인 부족';
+          else btn.textContent = '사료 주기 (15코인)';
+        }
+        if (ch === 'dog') {
+          var lockCare = $('careDogLock');
+          if (lockCare) lockCare.hidden = meta.dogUnlocked;
+          var ub = $('dogUnlockCare');
+          if (ub) {
+            ub.hidden = meta.dogUnlocked;
+            ub.classList.toggle('is-short', meta.coins < DOG_UNLOCK_COST);
+            ub.textContent = meta.coins >= DOG_UNLOCK_COST
+              ? '시바견 데려오기 (100코인)'
+              : '시바견 데려오기 (100코인) · ' + meta.coins + '/' + DOG_UNLOCK_COST;
+          }
+        }
+      })(chs[i]);
+    }
+  }
+
+  function updateMetaUi() {
+    var cn = $('titleCoinNum');
+    if (cn) cn.textContent = String(meta.coins);
+    var chars = document.querySelectorAll('.char-card');
+    for (var i = 0; i < chars.length; i++) {
+      var ch = chars[i].getAttribute('data-char') === 'dog' ? 'dog' : 'cat';
+      var locked = ch === 'dog' && !meta.dogUnlocked;
+      chars[i].classList.toggle('is-locked', locked);
+      chars[i].classList.toggle('is-on', ch === chosenChar);
+      /* 잠긴 카드도 누르면 언락을 시도하는 버튼이라 disabled로 막지 않는다 */
+      chars[i].setAttribute('title', locked ? '100 발바닥 코인으로 시바견 언락' : '');
+    }
+    var lo = $('dogLockOverlay');
+    if (lo) lo.hidden = meta.dogUnlocked;
+    var unb = $('dogUnlockPlay');
+    if (unb) {
+      unb.textContent = meta.coins >= DOG_UNLOCK_COST
+        ? '100 코인으로 언락'
+        : '100 코인으로 언락 (' + meta.coins + '/' + DOG_UNLOCK_COST + ')';
+    }
+    renderFullGauges();
+    renderAtkMods();
+    renderCareButtons();
+  }
+
+  /* 사료 주기 도트 반응 (콩콩 뛰기 + '+1 ♥') */
+  function reactCareChar(ch) {
+    var cards = document.querySelectorAll('.care-card[data-char="' + ch + '"]');
+    for (var i = 0; i < cards.length; i++) {
+      (function (card) {
+        card.classList.remove('is-happy');
+        void card.offsetWidth;
+        card.classList.add('is-happy');
+        setTimeout(function () { card.classList.remove('is-happy'); }, 720);
+      })(cards[i]);
+    }
+  }
+
+  function feedChar(ch) {
+    ch = ch === 'dog' ? 'dog' : 'cat';
+    var name = ch === 'dog' ? '시바견' : '치즈냥';
+    if (ch === 'dog' && !meta.dogUnlocked) {
+      toast('시바견을 먼저 데려와야 해요!');
+      return false;
+    }
+    if (fullnessOf(ch) >= MAX_FULL) {
+      toast(name + '은(는) 이미 포만감 만땅이에요!');
+      return false;
+    }
+    if (meta.coins < FEED_COST) {
+      toast('발바닥 코인이 부족해요! (보유 ' + meta.coins + ' / ' + FEED_COST + ')');
+      return false;
+    }
+    meta.coins -= FEED_COST;
+    meta.fullness[ch] = clampFull(meta.fullness[ch] + 1);
+    saveMeta();
+    sfx('feed');
+    reactCareChar(ch);
+    updateMetaUi();
+    toast(name + ' 포만감 +1 (' + meta.fullness[ch] + '/' + MAX_FULL + ') · 공격력 +' + (meta.fullness[ch] * 5) + '%');
+    return true;
+  }
+
+  function unlockDog() {
+    if (meta.dogUnlocked) return true;
+    if (meta.coins < DOG_UNLOCK_COST) {
+      toast('발바닥 코인이 부족해요! (보유 ' + meta.coins + ' / ' + DOG_UNLOCK_COST + ')');
+      sfx('select');
+      return false;
+    }
+    meta.coins -= DOG_UNLOCK_COST;
+    meta.dogUnlocked = true;
+    meta.fullness.dog = MAX_FULL;   /* 데려온 날은 포만감 만땅에서 시작 */
+    saveMeta();
+    sfx('unlock');
+    updateMetaUi();
+    drawCharPreviews();
+    toast('시바견을 데려왔어요! 포만감 만땅으로 시작해요 🐾');
+    return true;
+  }
+
+  function setTitleTab(tab) {
+    titleTab = tab === 'care' ? 'care' : 'play';
+    var playBtn = $('tabPlay'), careBtn = $('tabCare');
+    var playPanel = $('tabPanelPlay'), carePanel = $('tabPanelCare');
+    if (playBtn) {
+      playBtn.classList.toggle('is-on', titleTab === 'play');
+      playBtn.setAttribute('aria-selected', titleTab === 'play' ? 'true' : 'false');
+    }
+    if (careBtn) {
+      careBtn.classList.toggle('is-on', titleTab === 'care');
+      careBtn.setAttribute('aria-selected', titleTab === 'care' ? 'true' : 'false');
+    }
+    if (playPanel) playPanel.hidden = titleTab !== 'play';
+    if (carePanel) carePanel.hidden = titleTab !== 'care';
+    if (titleTab === 'care') {
+      drawCharPreviews();
+      updateMetaUi();
+    }
+  }
+
   /* ═══════════ UI 연결 ═══════════ */
   function bindUI() {
     var chars = document.querySelectorAll('.char-card');
@@ -3233,16 +3574,51 @@
     for (i = 0; i < chars.length; i++) {
       (function (el) {
         el.addEventListener('click', function () {
-          chosenChar = el.getAttribute('data-char') || 'cat';
+          var c = el.getAttribute('data-char') || 'cat';
+          if (c === 'dog' && !meta.dogUnlocked) {
+            /* 잠긴 시바견 카드를 누르면 언락을 시도한다 (100코인) */
+            if (unlockDog()) {
+              chosenChar = 'dog';
+              saveStr(KEY.char, chosenChar);
+              sfx('select');
+              drawCharPreviews();
+              renderCharStats();
+              updateMetaUi();
+            }
+            return;
+          }
+          chosenChar = c;
           for (var j = 0; j < chars.length; j++) chars[j].classList.remove('is-on');
           el.classList.add('is-on');
           saveStr(KEY.char, chosenChar);
           sfx('select');
           drawCharPreviews();
           renderCharStats();
+          updateMetaUi();
         });
       })(chars[i]);
     }
+
+    /* 플레이 / 돌보기 탭 */
+    var tabPlayBtn = $('tabPlay'), tabCareBtn = $('tabCare');
+    if (tabPlayBtn) tabPlayBtn.addEventListener('click', function () { sfx('select'); setTitleTab('play'); });
+    if (tabCareBtn) tabCareBtn.addEventListener('click', function () { sfx('select'); setTitleTab('care'); });
+
+    /* 사료 주기 · 시바견 데려오기 */
+    var feedBtns = document.querySelectorAll('[data-feed]');
+    for (i = 0; i < feedBtns.length; i++) {
+      (function (el) {
+        el.addEventListener('click', function (e) {
+          if (e && e.stopPropagation) e.stopPropagation();
+          feedChar(el.getAttribute('data-feed'));
+        });
+      })(feedBtns[i]);
+    }
+    var unlockCareBtn = $('dogUnlockCare');
+    if (unlockCareBtn) unlockCareBtn.addEventListener('click', function (e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      unlockDog();
+    });
 
     var startBtn = $('startBtn');
     if (startBtn) startBtn.addEventListener('click', function () { startRun(); });
@@ -3262,6 +3638,9 @@
       refreshBestTexts();
       drawCharPreviews();
       renderCharStats();
+      setTitleTab('play');
+      paintCoinCanvases();
+      updateMetaUi();
     });
 
     var skip = $('skipBtn');
@@ -3285,7 +3664,11 @@
       G.hintT = 0;
       bgmStop();
       refreshBestTexts();
+      drawCharPreviews();
       renderCharStats();
+      setTitleTab('play');
+      paintCoinCanvases();
+      updateMetaUi();
     });
 
     var endRunBtn = $('endRunBtn');
@@ -3394,7 +3777,7 @@
   }
 
   function drawCharPreviews() {
-    var list = document.querySelectorAll('.char-preview');
+    var list = document.querySelectorAll('.char-preview, .care-preview');
     for (var i = 0; i < list.length; i++) {
       var c = list[i];
       var ch = c.getAttribute('data-char');
@@ -3482,7 +3865,10 @@
   /* ═══════════ 시작 ═══════════ */
   function init() {
     muted = loadStr(KEY.muted, '0') === '1';
+    loadMeta();
     chosenChar = loadStr(KEY.char, 'cat') === 'dog' ? 'dog' : 'cat';
+    /* 시바견이 아직 잠겨 있으면 치즈냥으로 돌린다 */
+    if (chosenChar === 'dog' && !meta.dogUnlocked) chosenChar = 'cat';
     var chars = document.querySelectorAll('.char-card');
     for (var i = 0; i < chars.length; i++) {
       if (chars[i].getAttribute('data-char') === chosenChar) chars[i].classList.add('is-on');
@@ -3490,11 +3876,15 @@
     }
     resize();
     buildHearts();
+    buildFullGauges();
     updateMuteBtn();
     updateSpeedUi();
     bindUI();
     bgmInit();
     mapInit();
+    paintCoinCanvases();
+    setTitleTab('play');
+    updateMetaUi();
     drawCharPreviews();
     renderCharStats();
     drawPauseChar();
@@ -3525,6 +3915,7 @@
     },
     getPlayer: function () { return player; },
     getEnemies: function () { return enemies; },
+    getBullets: function () { return bullets; },
     getBoss: function () { return boss; },
     spawnBoss: spawnBoss,
     hurt: hurtPlayer,
@@ -3582,7 +3973,30 @@
       return { mul: gameSpeed, idx: speedIdx, text: b ? b.textContent : null, fast: b ? b.classList.contains('is-fast') : false, segOn: on };
     },
     potatoFire: function (lv) { WEAPONS.potato.fire(lv || 1); },
-    aura: function () { return { R: potatoRadius(), mode: G.mode, t: G.t }; }
+    aura: function () { return { R: potatoRadius(), mode: G.mode, t: G.t }; },
+    /* v2.1 발바닥 코인 · 돌보기 검증용 */
+    getMeta: function () {
+      return { coins: meta.coins, dogUnlocked: meta.dogUnlocked, fullness: { cat: meta.fullness.cat, dog: meta.fullness.dog } };
+    },
+    setMeta: function (o) {
+      if (!o) return;
+      if (typeof o.coins === 'number') meta.coins = Math.max(0, Math.floor(o.coins));
+      if (o.dogUnlocked !== undefined) meta.dogUnlocked = !!o.dogUnlocked;
+      if (o.fullness) {
+        if (o.fullness.cat !== undefined) meta.fullness.cat = clampFull(o.fullness.cat);
+        if (o.fullness.dog !== undefined) meta.fullness.dog = clampFull(o.fullness.dog);
+      }
+      saveMeta();
+      updateMetaUi();
+    },
+    feedChar: feedChar,
+    unlockDog: unlockDog,
+    fullnessAtkMul: fullnessAtkMul,
+    setTitleTab: setTitleTab,
+    getTitleTab: function () { return titleTab; },
+    getChosenChar: function () { return chosenChar; },
+    paintCoinCanvases: paintCoinCanvases,
+    toast: toast
   };
 
   if (document.readyState === 'loading') {

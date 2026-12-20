@@ -324,6 +324,22 @@
     '..DDDDDD..'
   ];
 
+  /* 발바닥 코인 (12x12) — 노란 동전에 동물 발바닥 무늬 */
+  var PAW_COIN12 = [
+    '..DDDDDDDD..',
+    '.DGGGGGGGGD.',
+    'DGGLLGGGGGGD',
+    'DGGPPGPPGPPD',
+    'DGGPPGPPGPPD',
+    'DGGGGGGGGGGD',
+    'DGGGGPPPPGGD',
+    'DGGGPPPPPPGD',
+    'DGGGPPPPPPGD',
+    'DGGGGPPPPGGD',
+    '.DGGGGGGGGD.',
+    '..DDDDDDDD..'
+  ];
+
   /* ── 생성기 ───────────────────────────────── */
   function makeSprite(rows, pal) {
     var w = 0, i;
@@ -405,6 +421,9 @@
   SPR.icon_collar = makeSprite(COLLAR10, { D: '#5a3240', R: '#58b4e8', P: '#9cd8f8', G: '#ffcf5c', L: '#fff4cf' });
   SPR.icon_jelly = makeSprite(PAW10, { D: '#7a2c46', P: '#ff8fb0', L: '#ffd8e4' });
   SPR.icon_bowl = makeSprite(BOWL10, { D: '#4a2f22', K: '#b97a45', L: '#ffe9b8', M: '#67c8a3' });
+
+  /* 메타 재화 — 발바닥 코인 */
+  SPR.paw_coin = makeSprite(PAW_COIN12, { D: '#8a5a1e', G: '#ffd257', L: '#fff3b0', P: '#9a5a1a' });
 
   window.SPR = SPR;
   window.SPRITE_MAKE = makeSprite;
