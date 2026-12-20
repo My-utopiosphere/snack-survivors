@@ -1941,22 +1941,27 @@ canvas#game {
   50% { transform: translateY(-2px); }
 }
 
-/* v2.3.1: 10번 넘게 연타하면 화난 표정으로 흔들리며 하악질 */
+/* v2.3.2: 10번 넘게 연타하면 화난 표정으로 둥실거림을 멈추고 가만히 노려본다 */
 .shop-npc.is-angry {
-  animation: npc-angry-shake 0.16s steps(2, end) infinite;
-  filter: drop-shadow(0 0 5px rgba(224, 69, 95, 0.55));
+  animation: none;
 }
 
-@keyframes npc-angry-shake {
-  0% { transform: translate(0, 0); }
-  25% { transform: translate(-2px, -1px); }
-  50% { transform: translate(2px, 0); }
-  75% { transform: translate(-1px, 1px); }
-  100% { transform: translate(0, 0); }
+/* v2.3.2: 화나서 발 동동 — 두 번 짧고 날카롭게 통통 튀어 올랐다가 제자리에 고정 (1회성) */
+.shop-npc.is-angry.is-angry-hop {
+  animation: npc-angry-hop 0.42s steps(2, end) 1;
+}
+
+@keyframes npc-angry-hop {
+  0% { transform: translateY(0); }
+  16% { transform: translateY(-12px); }
+  32% { transform: translateY(0); }
+  48% { transform: translateY(-9px); }
+  64% { transform: translateY(0); }
+  100% { transform: translateY(0); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .shop-npc, .shop-npc.is-angry { animation: none; }
+  .shop-npc, .shop-npc.is-angry, .shop-npc.is-angry.is-angry-hop { animation: none; }
 }
 
 .shop-npc-tag {

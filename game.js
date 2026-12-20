@@ -3760,21 +3760,24 @@
     g.drawImage(s.canvas, 0, 0, s.w, s.h, Math.round((c.width - w) / 2), Math.round((c.height - h) / 2), w, h);
   }
 
-  /* v2.3.1: 화난 표정·연타 카운터를 기본 상태로 되돌린다 */
+  /* v2.3.1: 화난 표정·연타 카운터를 기본 상태로 되돌린다 (v2.3.2: 통통 튀기 클래스도 함께 해제) */
   function resetShopMerchant() {
     shopAngry = false;
     shopPokeCount = 0;
     var c = $('shopNpc');
-    if (c) c.classList.remove('is-angry');
+    if (c) c.classList.remove('is-angry', 'is-angry-hop');
     drawShopNpc();
   }
 
-  function shakeShopNpc() {
+  /* v2.3.2: 화나서 발 동동 — 두 번 통통 튀는 1회성 애니메이션을 매번 처음부터 다시 재생.
+     화난 상태(is-angry)에서는 둥실거림이 멈춘 정적 자세를 유지하고, 이 클래스는 잠깐만 붙는다. */
+  function hopShopNpc() {
     var c = $('shopNpc');
     if (!c) return;
-    c.classList.remove('is-angry');
-    void c.offsetWidth;
     c.classList.add('is-angry');
+    c.classList.remove('is-angry-hop');
+    void c.offsetWidth;   /* 리플로우로 애니메이션을 처음부터 다시 재생 (재클릭 때마다) */
+    c.classList.add('is-angry-hop');
   }
 
   /* v2.3.1: 상인 도트를 연속으로 10번 넘게(11번째 이상) 누르면 하악질 이스터에그 */
@@ -3783,7 +3786,7 @@
     if (shopAngry || shopPokeCount > 10) {
       shopAngry = true;
       drawShopNpc();
-      shakeShopNpc();
+      hopShopNpc();
       setShopLine('angry');
       sfx('hiss');
       return;
@@ -4079,6 +4082,12 @@
         if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
           if (e.preventDefault) e.preventDefault();
           pokeShopNpc();
+        }
+      });
+      /* v2.3.2: 발 동동 1회성 애니메이션이 끝나면 클래스를 떼어 정적 상태로 돌아간다 */
+      shopNpcEl.addEventListener('animationend', function (e) {
+        if (e.animationName === 'npc-angry-hop' && shopNpcEl.classList.contains('is-angry')) {
+          shopNpcEl.classList.remove('is-angry-hop');
         }
       });
     }
