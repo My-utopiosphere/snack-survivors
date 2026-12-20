@@ -725,6 +725,20 @@
      stage 1 = 도장·포만감 피날레 / 2 = 노을 칼퇴근 컷신·정산 / 3 = 다음 날 출근 컷신 */
   var END = { stage: 0, t: 0, total: 0, hearts: [] };
 
+  /* v2.5: 풀강 이후 보너스 — 30초 랜덤 버프 · 레벨업 랜덤 자동선택(한 판 단위) */
+  var RUN_BUFF_SEC = 30;
+  var RUN_BUFFS = {
+    atk:    { id: 'atk',    name: '간식 파워 +40%', spr: 'crown',       desc: '모든 간식 파워가 40% 올라요!' },
+    cd:     { id: 'cd',     name: '공격 속도 +40%', spr: 'churu',       desc: '간식을 던지는 속도가 40% 빨라져요!' },
+    spd:    { id: 'spd',    name: '이동 속도 +35%', spr: 'potato',      desc: '발이 35% 빨라져요!' },
+    magnet: { id: 'magnet', name: '자석 범위 +100%', spr: 'icon_collar', desc: '하트를 끌어오는 범위가 두 배로 넓어져요!' }
+  };
+  var RUN_BUFF_IDS = ['atk', 'cd', 'spd', 'magnet'];
+  var runBuff = null;          /* { id, remain } — dt 기반이라 일시정지·레벨업 중에는 멈춘다 */
+  var autoPickRun = false;     /* '내내' 랜덤 자동선택 — 새 판 시작·게임오버·엔딩에서 초기화 */
+  var currentCards = [];       /* 지금 떠 있는 레벨업 선택지 */
+  var hudBuffKey = '';
+
   /* ═══════════ 플레이어 ═══════════ */
   function makePlayer(ch) {
     var isDog = ch === 'dog';
@@ -774,10 +788,15 @@
     player.maxHp = newMax;
     if (gained > 0) player.hp = Math.min(newMax, player.hp + gained);
     else player.hp = clamp(player.maxHp * ratio, 1, newMax);
-    player.dmgMul = (1 + pouch * 0.14) * (1 + grow.atk * 0.10) * (player.fullMul || 1);
-    player.magnet = (player.baseMagnet || 54) + collar * 10;
-    player.speed = player.baseSpeed * (1 + jelly * 0.10 + grow.spd * 0.10);
-    player.cdMul = Math.max(0.32, (player.baseCdMul || 1) * Math.pow(0.9, grow.cd));
+    /* v2.5: 30초 랜덤 버프 배율 (종료·다른 버프로 교체 시 recomputePassives로 되돌린다) */
+    var buffAtk = (runBuff && runBuff.id === 'atk') ? 1.40 : 1;
+    var buffCd = (runBuff && runBuff.id === 'cd') ? (1 / 1.40) : 1;
+    var buffSpd = (runBuff && runBuff.id === 'spd') ? 1.35 : 1;
+    var buffMag = (runBuff && runBuff.id === 'magnet') ? 2.00 : 1;
+    player.dmgMul = (1 + pouch * 0.14) * (1 + grow.atk * 0.10) * (player.fullMul || 1) * buffAtk;
+    player.magnet = ((player.baseMagnet || 54) + collar * 10) * buffMag;
+    player.speed = player.baseSpeed * (1 + jelly * 0.10 + grow.spd * 0.10) * buffSpd;
+    player.cdMul = Math.max(0.32, (player.baseCdMul || 1) * Math.pow(0.9, grow.cd)) * buffCd;
     player.projBonus = grow.proj;
   }
 
@@ -1554,22 +1573,33 @@
     player.level++;
     player.xpNeed = xpNeedFor(player.level);
     player.hp = Math.min(player.maxHp, player.hp + 8);
+    sfx('level');
+    /* v2.5: '내내' 랜덤 자동선택이 켜져 있으면 모달을 띄우지 않고 바로 한 장 골라 적용 */
+    if (autoPickRun) {
+      G.mode = 'playing';
+      currentCards = buildCards();
+      if (!currentCards.length) return;
+      var autoCard = currentCards[Math.floor(Math.random() * currentCards.length)];
+      finishCardChoice(autoCard, true);
+      return;
+    }
     G.mode = 'levelup';
     clearInput();
-    sfx('level');
     showCards();
   }
 
   var lvLockUntil = 0;
 
   function showCards() {
-    var cards = buildCards();
+    currentCards = buildCards();
+    var cards = currentCards;
     var row = $('cardRow');
     row.innerHTML = '';
     $('lvUpNum').textContent = String(player.level);
     for (var i = 0; i < cards.length; i++) {
       row.appendChild(makeCardEl(cards[i], i));
     }
+    updateAutoPickUi();
     lvLockUntil = nowMs() + 340;
     row.classList.add('is-locked');
     setTimeout(function () {
@@ -1611,8 +1641,19 @@
         var t2 = bag[m]; bag[m] = bag[q]; bag[q] = t2;
       }
       var gi = 0;
+      /* v2.5: 성장 카드까지 모두 만렙(풀강)이면 보너스 3종(회복 · 코인 +10 · 30초 랜덤 버프)이 나온다 */
+      var bonus = [
+        { type: 'heal', id: 'heal' },
+        { type: 'coin', id: 'ccoin' },
+        { type: 'buff', id: 'cbuff' }
+      ];
+      var bi = 0;
       while (out.length < 3) {
-        if (bag.length === 0) { out.push({ type: 'heal', id: 'heal' }); continue; }
+        if (bag.length === 0) {
+          out.push(bonus[bi % bonus.length]);
+          bi++;
+          continue;
+        }
         out.push({ type: 'g', id: bag[gi % bag.length] });
         gi++;
       }
@@ -1641,8 +1682,15 @@
       growMax = gd.max || 0;
     } else if (card.type === 'heal') {
       name = '포만감 회복'; desc = '체력을 40 회복해요.'; spr = 'heart'; lvNow = 0; lvMax = 0;
+    } else if (card.type === 'coin') {
+      name = '발바닥 코인 +10'; desc = '발바닥 코인 10개를 바로 받아요! (상점·돌보기에 써요)'; spr = 'paw_coin'; lvNow = 0; lvMax = 0;
+    } else if (card.type === 'buff') {
+      name = '30초 랜덤 버프'; desc = '30초 동안 간식 파워 +40% · 공격 속도 +40% · 이동 속도 +35% · 자석 범위 +100% 중 하나가 발동!'; spr = 'crown'; lvNow = 0; lvMax = 0;
     } else {
       name = '하트 한 줌'; desc = '하트 25개를 바로 받아요.'; spr = 'cookie'; lvNow = 0; lvMax = 0;
+    }
+    if (card.type === 'heal' || card.type === 'coin' || card.type === 'buff') {
+      btn.classList.add('card-bonus', 'card-' + card.type);
     }
 
     var icon = document.createElement('canvas');
@@ -1711,25 +1759,201 @@
     if (G.mode !== 'levelup') return;
     if (nowMs() < lvLockUntil) return;
     sfx('select');
-    if (card.type === 'w') {
-      player.weapons[card.id] = (player.weapons[card.id] || 0) + 1;
-      player.fireT[card.id] = 0.15;
-    } else if (card.type === 'p') {
-      player.passives[card.id] = (player.passives[card.id] || 0) + 1;
-      recomputePassives();
-    } else if (card.type === 'g') {
-      applyGrowth(card.id);
-    } else if (card.type === 'heal') {
-      player.hp = Math.min(player.maxHp, player.hp + 40);
-    } else {
-      /* '하트 한 줌' — addXp 가 레벨업과 카드 표시까지 처리한다 */
-      addXp(25);
-      if (G.mode === 'levelup') return;
-    }
+    finishCardChoice(card, false);
+  }
+
+  /* v2.5: 카드 한 장을 실제로 적용하고 레벨업 창을 닫는다. isAuto=true면 '내내' 자동선택 토스트를 띄운다 */
+  function finishCardChoice(card, isAuto) {
+    var known = (card.type === 'w' || card.type === 'p' || card.type === 'g' || card.type === 'heal' || card.type === 'coin' || card.type === 'buff');
+    var summary = applyCardEffect(card);
+    /* '하트 한 줌'은 addXp가 새 카드 창을 다시 띄우므로 그 창을 유지한다 */
+    if (!known && G.mode === 'levelup') return;
     $('levelupScreen').hidden = true;
     /* 남은 경험이 다음 레벨을 또 넘기면 카드가 아닌 실제 레벨업을 한 번 더 */
     if (player.xp >= player.xpNeed) { levelUp(); return; }
-    G.mode = 'playing';
+    if (G.mode === 'levelup') G.mode = 'playing';
+    if (isAuto) {
+      toast('자동 선택: ' + summary);
+    } else if (card.type === 'coin') {
+      toast('발바닥 코인 +10! (보유 ' + meta.coins + ')');
+    } else if (card.type === 'buff') {
+      toast(summary.replace('30초 버프: ', '') + ' 발동! (30초)');
+    }
+    syncHud(true);
+  }
+
+  function applyCardEffect(card) {
+    if (card.type === 'w') {
+      player.weapons[card.id] = (player.weapons[card.id] || 0) + 1;
+      player.fireT[card.id] = 0.15;
+      return WEAPONS[card.id].name + ' Lv.' + player.weapons[card.id];
+    }
+    if (card.type === 'p') {
+      player.passives[card.id] = (player.passives[card.id] || 0) + 1;
+      recomputePassives();
+      return PASSIVES[card.id].name + ' Lv.' + player.passives[card.id];
+    }
+    if (card.type === 'g') {
+      applyGrowth(card.id);
+      return GROWTH[card.id].name + ' ×' + ((player.growth && player.growth[card.id]) || 0);
+    }
+    if (card.type === 'heal') {
+      player.hp = Math.min(player.maxHp, player.hp + 40);
+      return '포만감 40 회복';
+    }
+    if (card.type === 'coin') {
+      grantCoinCard(10);
+      return '발바닥 코인 +10';
+    }
+    if (card.type === 'buff') {
+      var bid = pick(RUN_BUFF_IDS);
+      var def = RUN_BUFFS[bid];
+      applyRunBuff(bid);
+      return '30초 버프: ' + def.name;
+    }
+    /* '하트 한 줌' — addXp 가 레벨업과 카드 표시까지 처리한다 */
+    addXp(25);
+    return '하트 한 줌';
+  }
+
+  /* ── v2.5: 풀강 이후 보너스 — 발바닥 코인 +10 ── */
+  function grantCoinCard(n) {
+    meta.coins = Math.max(0, meta.coins) + n;
+    saveMeta();
+    updateMetaUi();
+    sfx('coin');
+    if (player) {
+      texts.push({ x: player.x, y: player.y - 18, txt: '+' + n + ' 코인', life: 1.2, maxLife: 1.2, color: '#e0a02c', size: 10, vy: -18 });
+    }
+  }
+
+  /* ── v2.5: 풀강 이후 보너스 — 30초 랜덤 버프 (dt 기반 · 일시정지/레벨업 중에는 멈춤) ── */
+  function applyRunBuff(id) {
+    var def = RUN_BUFFS[id] || RUN_BUFFS.atk;
+    runBuff = { id: def.id, remain: RUN_BUFF_SEC };
+    recomputePassives();
+    hudBuffKey = '__x__';
+    updateBuffHud(true);
+    if (player) {
+      texts.push({ x: player.x, y: player.y - 20, txt: def.name + '!', life: 1.4, maxLife: 1.4, color: '#e0a02c', size: 10, vy: -16 });
+    }
+  }
+
+  function expireRunBuff() {
+    if (!runBuff) return;
+    var def = RUN_BUFFS[runBuff.id];
+    runBuff = null;
+    recomputePassives();
+    hudBuffKey = '__x__';
+    updateBuffHud(true);
+    if (def) {
+      toast(def.name + ' 버프가 끝났어요!');
+      if (player) {
+        texts.push({ x: player.x, y: player.y - 16, txt: '버프 종료', life: 0.9, maxLife: 0.9, color: '#96745e', size: 8, vy: -12 });
+      }
+    }
+  }
+
+  function paintBuffIcon(id) {
+    var c = $('buffIco');
+    if (!c) return;
+    var def = RUN_BUFFS[id];
+    var s = def && SPR[def.spr];
+    if (!s) return;
+    var sc = 2;
+    c.width = 18 * sc; c.height = 18 * sc;
+    var g = c.getContext('2d');
+    if (!g) return;
+    g.imageSmoothingEnabled = false;
+    g.clearRect(0, 0, c.width, c.height);
+    var w = s.w * sc, h = s.h * sc;
+    g.drawImage(s.canvas, 0, 0, s.w, s.h, Math.round((c.width - w) / 2), Math.round((c.height - h) / 2), w, h);
+  }
+
+  function updateBuffHud(force) {
+    var chip = $('buffChip');
+    if (!chip) return;
+    if (!runBuff) {
+      if (force || hudBuffKey !== '') {
+        hudBuffKey = '';
+        chip.hidden = true;
+      }
+      return;
+    }
+    var def = RUN_BUFFS[runBuff.id];
+    if (!def) { runBuff = null; chip.hidden = true; hudBuffKey = ''; return; }
+    var remain = Math.max(0, runBuff.remain);
+    var secs = Math.max(1, Math.ceil(remain));
+    var key = runBuff.id + ':' + secs;
+    var idChanged = hudBuffKey.split(':')[0] !== runBuff.id;
+    if (!force && key === hudBuffKey) return;
+    hudBuffKey = key;
+    chip.hidden = false;
+    if ($('buffName')) $('buffName').textContent = def.name;
+    if ($('buffTime')) $('buffTime').textContent = String(secs);
+    if ($('buffBar')) $('buffBar').style.width = Math.round(clamp(remain / RUN_BUFF_SEC, 0, 1) * 100) + '%';
+    if (force || idChanged) paintBuffIcon(runBuff.id);
+  }
+
+  /* ── v2.5: 레벨업 랜덤 고르기 (1회만 / 내내) ── */
+  function updateAutoPickUi() {
+    var chip = $('autoPickChip');
+    if (chip) {
+      chip.hidden = !autoPickRun;
+      chip.classList.toggle('is-on', !!autoPickRun);
+      chip.setAttribute('aria-pressed', autoPickRun ? 'true' : 'false');
+    }
+    var ab = $('randAlwaysBtn');
+    if (ab) {
+      ab.classList.toggle('is-on', !!autoPickRun);
+      ab.setAttribute('aria-pressed', autoPickRun ? 'true' : 'false');
+    }
+    var st = $('randAlwaysState');
+    if (st) st.textContent = autoPickRun ? 'ON' : 'OFF';
+  }
+
+  function setAutoPick(on) {
+    autoPickRun = !!on;
+    updateAutoPickUi();
+  }
+
+  /* 새 판·게임오버·엔딩에서 한 판 단위 상태를 초기화 */
+  function clearRunExtras() {
+    runBuff = null;
+    autoPickRun = false;
+    currentCards = [];
+    hudBuffKey = '__x__';
+    updateBuffHud(true);
+    updateAutoPickUi();
+    if (player) recomputePassives();
+  }
+
+  function pickRandomCardFrom(cards, isAuto) {
+    if (!cards || !cards.length) return null;
+    var card = cards[Math.floor(Math.random() * cards.length)];
+    finishCardChoice(card, !!isAuto);
+    return card;
+  }
+
+  /* '1회만' — 지금 떠 있는 선택지 중 하나를 즉시 무작위로 골라 적용하고 창을 닫는다 */
+  function onRandOnceClick() {
+    if (G.mode !== 'levelup') return;
+    if (!currentCards.length) return;
+    sfx('select');
+    pickRandomCardFrom(currentCards.slice(), false);
+  }
+
+  /* '내내' — 토글. 켜면 지금 선택지도 바로 고르고, 이번 판 끝까지 레벨업을 자동으로 골라 적용 */
+  function onRandAlwaysClick() {
+    if (G.mode !== 'levelup') return;
+    if (autoPickRun) {
+      setAutoPick(false);
+      toast('랜덤 자동 선택 OFF');
+      return;
+    }
+    setAutoPick(true);
+    sfx('select');
+    pickRandomCardFrom(currentCards.slice(), true);
   }
 
   function applyGrowth(id) {
@@ -1826,6 +2050,7 @@
     chestState = { active: false, t: 0, tickT: 0, done: false, rewards: [], spinPool: [], xpBonus: 0, opened: 0 };
     lvLockUntil = 0;
     hudCache = { hp: -1, maxHp: -1, lv: -1, fed: -1, xp: -1, t: -1, inv: '' };
+    clearRunExtras();
     recomputePassives();
     player.hp = player.maxHp;
     player.fireT = {};
@@ -1869,6 +2094,7 @@
     $('hint').hidden = true;
     if ($('chestScreen')) $('chestScreen').hidden = true;
     chestState.active = false;
+    clearRunExtras();
     syncHud(true);
     dropSnacks(player.x, player.y + 4, 26);
     G.shake = 5;
@@ -2085,6 +2311,7 @@
     $('levelupScreen').hidden = true;
     if ($('chestScreen')) $('chestScreen').hidden = true;
     chestState.active = false;
+    clearRunExtras();
     $('skipBtn').hidden = true;
     $('bossWarn').hidden = true;
     $('hint').hidden = true;
@@ -2200,6 +2427,7 @@
     $('skipBtn').hidden = true;
     $('hint').hidden = true;
     G.mode = 'title';
+    clearRunExtras();
     bgmStop();
     clearInput();
     refreshBestTexts();
@@ -2664,6 +2892,7 @@
       hudCache.t = ts;
       $('timer').textContent = fmtTime(G.t);
     }
+    updateBuffHud(force);
     if (boss) {
       $('bossBarWrap').hidden = false;
       var bp = Math.round(clamp(boss.feed / boss.need, 0, 1) * 100);
@@ -2847,6 +3076,12 @@
   function update(dt) {
     G.frame++;
     G.t += dt;
+
+    /* v2.5: 30초 랜덤 버프 타이머 — update()는 playing일 때만 돌아서 일시정지·레벨업 창 중에는 멈춘다 */
+    if (runBuff) {
+      runBuff.remain -= dt;
+      if (runBuff.remain <= 0) expireRunBuff();
+    }
 
     /* v2.4: 한 판 30분(1800초)에 도달하면 게임오버 대신 30분 완주 클리어 엔딩 */
     if (G.t >= RUN_LIMIT_SEC) {
@@ -4818,6 +5053,20 @@
     var pauseBtn = $('pauseBtn');
     if (pauseBtn) pauseBtn.addEventListener('click', function (e) { e.stopPropagation(); togglePause(); });
 
+    /* v2.5: 레벨업 랜덤으로 고르기 — 1회만 / 내내, HUD 자동선택 ON 배지 해제 */
+    var randOnceBtn = $('randOnceBtn');
+    if (randOnceBtn) randOnceBtn.addEventListener('click', function (e) { if (e && e.stopPropagation) e.stopPropagation(); onRandOnceClick(); });
+    var randAlwaysBtn = $('randAlwaysBtn');
+    if (randAlwaysBtn) randAlwaysBtn.addEventListener('click', function (e) { if (e && e.stopPropagation) e.stopPropagation(); onRandAlwaysClick(); });
+    var autoPickChip = $('autoPickChip');
+    if (autoPickChip) autoPickChip.addEventListener('click', function (e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      if (!autoPickRun) return;
+      setAutoPick(false);
+      sfx('uiPop');
+      toast('랜덤 자동 선택 OFF');
+    });
+
     var resumeBtn = $('resumeBtn');
     if (resumeBtn) resumeBtn.addEventListener('click', function () { togglePause(); });
 
@@ -5128,8 +5377,35 @@
       var id;
       for (id in WEAPONS) if (WEAPONS.hasOwnProperty(id)) player.weapons[id] = WEAPONS[id].max;
       for (id in PASSIVES) if (PASSIVES.hasOwnProperty(id)) player.passives[id] = PASSIVES[id].max;
+      if (!player.growth) player.growth = { atk: 0, cd: 0, proj: 0, spd: 0 };
+      for (id in GROWTH) if (GROWTH.hasOwnProperty(id)) player.growth[id] = GROWTH[id].max;
       recomputePassives();
     },
+    setGrowth: function (id, v) {
+      if (!player.growth) player.growth = { atk: 0, cd: 0, proj: 0, spd: 0 };
+      player.growth[id] = v;
+      recomputePassives();
+    },
+    resetGrowth: function () {
+      player.growth = { atk: 0, cd: 0, proj: 0, spd: 0 };
+      recomputePassives();
+    },
+    /* v2.5 풀강 보너스·랜덤 고르기 검증용 */
+    getRunBuff: function () {
+      if (!runBuff) return null;
+      var d = RUN_BUFFS[runBuff.id];
+      return { id: runBuff.id, name: d ? d.name : '', remain: runBuff.remain, sec: Math.max(1, Math.ceil(runBuff.remain)) };
+    },
+    applyRunBuff: applyRunBuff,
+    getAutoPick: function () { return autoPickRun; },
+    setAutoPick: setAutoPick,
+    getCurrentCards: function () { return currentCards.map(function (c) { return c.type + ':' + c.id; }); },
+    randOnce: onRandOnceClick,
+    randAlways: onRandAlwaysClick,
+    clearExtras: clearRunExtras,
+    addXp: addXp,
+    buffDefs: function () { return RUN_BUFFS; },
+    buffSec: function () { return RUN_BUFF_SEC; },
     buildCards: buildCards,
     mkCards: function () { var cs = buildCards(); return cs.map(function (c) { return c.type + ':' + (c.id || ''); }); },
     /* 검증용 */
