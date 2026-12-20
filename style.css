@@ -1660,12 +1660,13 @@ canvas#game {
   align-items: center;
   justify-content: center;
   gap: 3px;
-  padding: 5px;
+  padding: 4px;
   background: rgba(42, 29, 36, 0.58);
   border-radius: 4px;
   color: #fff6f9;
   text-align: center;
   pointer-events: none;
+  overflow: hidden;
 }
 
 .lock-overlay[hidden] { display: none; }
@@ -1681,21 +1682,26 @@ canvas#game {
 .lock-btn {
   display: inline-block;
   margin-top: 2px;
-  font-size: 9px;
-  line-height: 1.25;
-  padding: 4px 6px 3px;
+  max-width: 100%;
+  font-size: 8.5px;
+  line-height: 1.2;
+  padding: 3px 5px 2px;
   color: #4a2f22;
   background: var(--gold);
   border: 2px solid var(--line);
   border-radius: 4px;
   box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
+  word-break: keep-all;
 }
 
 .char-preview-wrap {
   position: relative;
-  display: inline-flex;
+  display: flex;
+  width: 100%;
+  min-height: 70px;
   align-items: center;
   justify-content: center;
+  margin-bottom: 2px;
 }
 
 .char-card.is-locked .char-preview { opacity: 0.32; filter: grayscale(0.6); }
@@ -1792,7 +1798,12 @@ canvas#game {
 
 .feed-btn,
 .unlock-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
+  min-height: 42px;
+  margin-top: auto;
   font-family: var(--font-pixel);
   font-size: 10px;
   line-height: 1.3;
