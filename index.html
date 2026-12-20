@@ -64,10 +64,11 @@
         </div>
         <p class="tagline">무기가 아니라 <b>간식</b>을 던져요.<br>배고픈 냥멍이를 배불려 주세요!</p>
 
-        <!-- 탭: 플레이 / 돌보기 -->
+        <!-- 탭: 플레이 / 돌보기 / 상점 -->
         <div class="title-tabs" role="tablist" aria-label="타이틀 메뉴">
           <button id="tabPlay" class="title-tab is-on" type="button" role="tab" aria-selected="true" aria-controls="tabPanelPlay">▶ 플레이</button>
           <button id="tabCare" class="title-tab" type="button" role="tab" aria-selected="false" aria-controls="tabPanelCare">🐾 돌보기</button>
+          <button id="tabShop" class="title-tab" type="button" role="tab" aria-selected="false" aria-controls="tabPanelShop">🛒 상점</button>
         </div>
 
         <!-- 탭 1: 플레이 -->
@@ -79,7 +80,7 @@
               <span class="char-name">치즈냥</span>
               <span class="char-desc">츄르(슬로우) · 연사 빠름</span>
               <span class="full-gauge" data-char="cat" aria-label="치즈냥 포만감"></span>
-              <span class="atk-mod" data-char="cat">공격력 +25%</span>
+              <span class="atk-mod" data-char="cat">간식 파워 +25%</span>
             </button>
             <button class="char-card is-locked" data-char="dog" type="button">
               <span class="char-preview-wrap">
@@ -93,7 +94,7 @@
               <span class="char-name">시바견</span>
               <span class="char-desc">개껌 부메랑 · 튼튼+자석</span>
               <span class="full-gauge" data-char="dog" aria-label="시바견 포만감"></span>
-              <span class="atk-mod" data-char="dog">공격력 +25%</span>
+              <span class="atk-mod" data-char="dog">간식 파워 +25%</span>
             </button>
           </div>
 
@@ -137,7 +138,7 @@
 
         <!-- 탭 2: 돌보기 -->
         <div id="tabPanelCare" class="tab-panel" role="tabpanel" aria-labelledby="tabCare" hidden>
-          <div class="care-tip">사료 1개(15코인)를 주면 포만감이 1칸 올라요.<br>포만감 1칸마다 <b>공격력 +5%</b> · 0칸이면 <b>공격력 -10%</b></div>
+          <div class="care-tip">사료 1개(15코인)를 주면 포만감이 1칸 올라요.<br>포만감 1칸마다 <b>간식 파워 +5%</b> · 0칸이면 <b>간식 파워 -10%</b></div>
           <div class="care-list">
             <div class="care-card" data-char="cat">
               <div class="care-preview-wrap">
@@ -146,7 +147,7 @@
               <span class="care-name">치즈냥</span>
               <span class="full-gauge full-gauge-lg" data-char="cat" aria-label="치즈냥 포만감"></span>
               <span class="care-full-num" data-full-num="cat">5 / 5</span>
-              <span class="atk-mod" data-char="cat">공격력 +25%</span>
+              <span class="atk-mod" data-char="cat">간식 파워 +25%</span>
               <button class="feed-btn" id="feedCat" type="button" data-feed="cat">사료 주기 (15코인)</button>
             </div>
             <div class="care-card is-locked" data-char="dog">
@@ -160,15 +161,55 @@
               <span class="care-name">시바견</span>
               <span class="full-gauge full-gauge-lg" data-char="dog" aria-label="시바견 포만감"></span>
               <span class="care-full-num" data-full-num="dog">5 / 5</span>
-              <span class="atk-mod" data-char="dog">공격력 +25%</span>
+              <span class="atk-mod" data-char="dog">간식 파워 +25%</span>
               <button class="feed-btn" id="feedDog" type="button" data-feed="dog" hidden>사료 주기 (15코인)</button>
               <button class="unlock-btn" id="dogUnlockCare" type="button">시바견 데려오기 (100코인)</button>
             </div>
           </div>
-          <div class="care-foot">코인은 배부른 친구 <b>100마리마다 1개</b>,<br>보스를 물리칠 때마다 <b>15개</b>씩 모여요!</div>
+          <div class="care-foot">코인은 배부른 친구 <b>100마리마다 1개</b>,<br>배고픈 대장을 배불릴 때마다 <b>15개</b>씩 모여요!</div>
+        </div>
+
+        <!-- 탭 3: 상점 -->
+        <div id="tabPanelShop" class="tab-panel" role="tabpanel" aria-labelledby="tabShop" hidden>
+          <div class="shop-stage">
+            <div class="shop-npc-box">
+              <canvas id="shopNpc" class="shop-npc" width="96" height="120" aria-label="턱시도 고양이 상인"></canvas>
+              <span class="shop-npc-tag">턱시도 상인</span>
+            </div>
+            <div id="shopBubble" class="shop-bubble" role="status" aria-live="polite">
+              <span class="shop-bubble-name">🛒 상인 왈</span>
+              <p id="shopSay" class="shop-say">이쪽일세, 이방인... 아니, 이방냥. 사업 얘기나 좀 해보는 게 어떻겠냥?</p>
+            </div>
+          </div>
+          <div class="shop-list">
+            <button class="shop-card" id="shopItemSpeed" type="button" data-shop="speed" aria-pressed="false">
+              <canvas class="shop-icon" data-shop-icon="speed" width="42" height="42" aria-hidden="true"></canvas>
+              <span class="shop-info">
+                <span class="shop-title-row">
+                  <span class="shop-name">마법의 게임 배속</span>
+                  <span class="shop-price" data-shop-price="speed">300 코인</span>
+                </span>
+                <span class="shop-desc">시간을 비틀어 간식을 최대 3배 빠르게 던지는 비밀의 회중시계. 바쁜 집사나 성격 급한 냥멍이에게 안성맞춤이라옹.</span>
+              </span>
+              <span class="shop-badge" data-shop-badge="speed">구매</span>
+            </button>
+            <button class="shop-card" id="shopItemMap" type="button" data-shop="map" aria-pressed="false">
+              <canvas class="shop-icon" data-shop-icon="map" width="42" height="42" aria-hidden="true"></canvas>
+              <span class="shop-info">
+                <span class="shop-title-row">
+                  <span class="shop-name">다 보여 지도</span>
+                  <span class="shop-price" data-shop-price="map">200 코인</span>
+                </span>
+                <span class="shop-desc">골목길 배고픈 친구들 위치까지 손바닥 보듯 훤히 비추는 낡은 양피지. 길치라도 황금 간식 상자를 놓칠 일이 없다옹.</span>
+              </span>
+              <span class="shop-badge" data-shop-badge="map">구매</span>
+            </button>
+          </div>
+          <button id="shopBuyBtn" class="big-btn shop-buy" type="button" disabled>아이템을 골라 주세요</button>
+          <div class="shop-foot">산 아이템은 바로 적용되고, 다음에 다시 와도 그대로 남아 있어요!</div>
         </div>
       </div>
-      <span class="title-version" id="titleVersion" aria-hidden="true">v2.1</span>
+      <span class="title-version" id="titleVersion" aria-hidden="true">v2.2</span>
     </div>
 
     <!-- ── 레벨업 ── -->
@@ -241,11 +282,22 @@
           </div>
         </div>
         <div class="sound-box">
-          <button id="bgmToggleBtn" class="sound-btn" type="button">🎵 음악 켜짐</button>
-          <label class="vol-wrap">
-            <span class="vol-k">음량</span>
-            <input id="bgmVol" class="vol" type="range" min="0" max="100" step="5" value="45" aria-label="배경음악 음량">
-          </label>
+          <div class="sound-row">
+            <button id="bgmToggleBtn" class="sound-btn" type="button">🎵 음악 켜짐</button>
+            <label class="vol-wrap">
+              <span class="vol-k">음악</span>
+              <input id="bgmVol" class="vol" type="range" min="0" max="100" step="5" value="45" aria-label="배경음악 음량">
+              <span id="bgmVolNum" class="vol-num">45%</span>
+            </label>
+          </div>
+          <div class="sound-row">
+            <button id="sfxToggleBtn" class="sound-btn" type="button">🔔 효과음 켜짐</button>
+            <label class="vol-wrap">
+              <span class="vol-k">효과음</span>
+              <input id="sfxVol" class="vol" type="range" min="0" max="100" step="5" value="100" aria-label="효과음 음량">
+              <span id="sfxVolNum" class="vol-num">100%</span>
+            </label>
+          </div>
         </div>
         <p class="pause-note">여기까지만 하면 기록과 발바닥 코인이 정산되고<br>간식이 와르르 쏟아지는 컷신이 나와요!<br>15초 안에 마치면 포만감은 그대로, 기록 없이 나가면 모두 그대로!</p>
       </div>

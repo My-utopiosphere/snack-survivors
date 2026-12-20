@@ -340,6 +340,125 @@
     '..DDDDDDDD..'
   ];
 
+  /* ── v2.2: 포만감 하트 (8x7) — 채워진 칸 / 빈 칸(어두운 도트 윤곽선) ── */
+  var FULL_HEART_ON = [
+    '.DD..DD.',
+    'DLLDDPPD',
+    'DLLPPPPD',
+    'DLPPPPPD',
+    '.DPPPPD.',
+    '..DPPD..',
+    '...DD...'
+  ];
+
+  var FULL_HEART_OFF = [
+    '.DD..DD.',
+    'D..DD..D',
+    'D......D',
+    'D......D',
+    '.D....D.',
+    '..D..D..',
+    '...DD...'
+  ];
+
+  /* ── v2.2: 상점 아이템 아이콘 (14x14) ──────── */
+  /* 마법의 게임 배속 — 비밀의 회중시계 */
+  var SHOP_SPEED14 = [
+    '.....DDDD.....',
+    '....DccccD....',
+    '...DDCCCCDD...',
+    '..DCCLLLLCCD..',
+    '.DCCLLoLLLCCD.',
+    '.DCCLLoLLLCCD.',
+    '.DCCLLoLLLCCD.',
+    '.DCCLLoooLCCD.',
+    '.DCCLLLLLLCCD.',
+    '..DCCLLLLCCD..',
+    '...DCCCCCCD...',
+    '....DccccD....',
+    '.....DDDD.....',
+    '..............'
+  ];
+
+  /* 다 보여 지도 — 붉은 X 표시가 있는 양피지 */
+  var SHOP_MAP14 = [
+    '..DDDDDDDDDD..',
+    '.DSSSSSSSSSSD.',
+    '.DssssssssssD.',
+    '.DssssssssssD.',
+    '.DsssssseessD.',
+    '.DssssssesssD.',
+    '.DsssssseessD.',
+    '.DsossssssssD.',
+    '.DssssossssoD.',
+    '.DssssssssssD.',
+    '.DSSSSSSSSSSD.',
+    '..DDDDDDDDDD..',
+    '..............',
+    '..............'
+  ];
+
+  /* ── v2.2: 바하4 상인 패러디 — 턱시도 고양이 상인 (32x40) ──
+     어두운 후드 코트 + 귀 달린 두건 + 보라색 스카프 + 큰 배낭,
+     코트를 젖혀 안쪽에 회중시계·지도·사료 통·주머니를 주렁주렁,
+     검은 털에 흰 주둥이·턱, 노란 눈. */
+  var NPC_MERCHANT = [
+    '...........oggo....oggo.........',
+    '..........ogddgo..ogddgo........',
+    '..........oGdddoooodddGo........',
+    '.........oGggggggggGgggo........',
+    '.ooooooooooogggggggggoo.........',
+    'obbbrbbbrbbgggGGGGGgggo.........',
+    'obBbbbrbbbggGGkkkkkGGggo........',
+    'obBbbbrnnnggGkkkkkkkGggo........',
+    'obBbbbrnnggGGyykkkyyGGdgo.......',
+    'obbbbbrnngGGkyakkkaykGdgo.......',
+    'obnnnnrnngGGkkwzzwwkkGdgo.......',
+    'obnnnnrnnGGGkwwwkwwwkGdgo.......',
+    'obnnnnrnngGWWkWwwwWkWWgdo.......',
+    'ommmbbrnnnPPppkwwwkppppdooooo...',
+    'omMmmoggggppPpppppppppqdgggggo..',
+    'mmMmmogGGPpppqpppppcqqgGGGgwWwo.',
+    'ommmmggggrPpgggggggcgllggggWwWo.',
+    'ommmoGggdprpdggggglcllFFFFggwo..',
+    '.ooooGggdprpdggdllccclffffdggo..',
+    '....oGggdqpmdggdlccoCcfCCfdggo..',
+    '....oGggdqgqrggdlccoocfCffdggGo.',
+    '....oGggdGggmggdlcCCCcffffdggGo.',
+    '....oGggdGggdrgdllcccclllldggGo.',
+    '....oGggdGggdrgdlllllSSSSSdggGo.',
+    '....oGggdGdgdgrdlMMMMsosesdggGo.',
+    '....oGgggGdgdggdlmmmmsoeesdggGo.',
+    '...ogggggGdgdggdlffffSsssSdggGo.',
+    '...oggggGgddgggdlmCCmllRlldggGo.',
+    '...ogwWwGgddgggdlmmmmlleeldgggGo',
+    '...ogWwWGgddgggdlllllllelldgggGo',
+    '..ooggwgGgddgggdlBBBBBBBBldgggGo',
+    '.okkggGgGdgdgggdlBBBBBBBBldgggGo',
+    'okkkgGggGdgdgggdlbbbcbbbbldgggGo',
+    'okkggGggGdgdgggdlbbbcbbbbldgggGo',
+    'kkkggGgGdgdgggdlbbbbbbbnldgggGo',
+    'wwkggGggGdXxxxgdlXxxxllllldgggGo',
+    'wwwdgGdggdxxxXgdgxxxXooooogggggo',
+    'ooooooooooxxxxoooxxxxo....ooooo.',
+    '........ooXxxxo.oXxxxoo.........',
+    '.......oxxxxxxo.oxxxxxxo........'
+  ];
+
+  var NPC_PAL = {
+    o: '#1a141f', k: '#2e2633', K: '#473c50', w: '#f5f0f4', W: '#c9bcc9',
+    y: '#ffe14d', a: '#e0a51f', z: '#ff9ec4',
+    g: '#4a4552', G: '#666072', d: '#36323e', l: '#221d29',
+    p: '#7b50a6', P: '#a27ad0', q: '#59367e',
+    b: '#a98b5e', B: '#cdb083', n: '#7c6543',
+    r: '#7a4a2b', R: '#a3673d',
+    m: '#9aa3ad', M: '#d7dde3',
+    c: '#f2c24a', C: '#ffe9a8',
+    s: '#e6cf95', S: '#b89e63',
+    f: '#c9772e', F: '#f0a050', e: '#9a3f30',
+    x: '#33261f', X: '#55412f'
+  };
+
   /* ── 생성기 ───────────────────────────────── */
   function makeSprite(rows, pal) {
     var w = 0, i;
@@ -424,6 +543,13 @@
 
   /* 메타 재화 — 발바닥 코인 */
   SPR.paw_coin = makeSprite(PAW_COIN12, { D: '#8a5a1e', G: '#ffd257', L: '#fff3b0', P: '#9a5a1a' });
+
+  /* v2.2 — 도트 포만감 게이지(하트) · 상점 아이템 · 턱시도 고양이 상인 */
+  SPR.full_on = makeSprite(FULL_HEART_ON, { D: '#5a3240', L: '#fff3b0', P: '#ffcf5c' });
+  SPR.full_off = makeSprite(FULL_HEART_OFF, { D: '#7d6a76' });
+  SPR.shop_speed = makeSprite(SHOP_SPEED14, { D: '#5a3240', C: '#ffd257', c: '#e0a02c', L: '#fff3b0', o: '#7a4a2b' });
+  SPR.shop_map = makeSprite(SHOP_MAP14, { D: '#5a3a2a', S: '#c9ae72', s: '#f2dfa8', e: '#e0455f', o: '#a9713f' });
+  SPR.npc_merchant = makeSprite(NPC_MERCHANT, NPC_PAL);
 
   window.SPR = SPR;
   window.SPRITE_MAKE = makeSprite;

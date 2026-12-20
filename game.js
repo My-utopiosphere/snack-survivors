@@ -89,6 +89,8 @@
   /* ═══════════ 사운드 (8비트) ═══════════ */
   var audioCtx = null;
   var muted = false;
+  var sfxOn = true;      /* 효과음 전용 온/오프 (일시정지 화면에서 조절) */
+  var sfxVol = 1;        /* 효과음 음량 0~1 (모든 tone() 볼륨에 곱해진다) */
   var soundOK = false;
   try {
     soundOK = (typeof window.AudioContext !== 'undefined') || (typeof window.webkitAudioContext !== 'undefined');
@@ -112,11 +114,13 @@
   var MAX_VOICES = 7;   /* 동시에 울리는 소리의 상한 — 겹침으로 깨지지 않게 */
 
   function tone(freq, dur, type, vol, slideTo) {
-    if (muted || !soundOK) return;
+    if (muted || !sfxOn || sfxVol <= 0 || !soundOK) return;
     if (activeVoices >= MAX_VOICES) return;
     var ac = ensureAudio();
     if (!ac) return;
     try {
+      var outVol = (vol || 0.05) * sfxVol;
+      if (outVol <= 0.0001) return;
       var t0 = ac.currentTime;
       var osc = ac.createOscillator();
       var gain = ac.createGain();
@@ -124,7 +128,7 @@
       osc.frequency.setValueAtTime(freq, t0);
       if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), t0 + dur);
       gain.gain.setValueAtTime(0.0001, t0);
-      gain.gain.exponentialRampToValueAtTime(vol || 0.05, t0 + 0.01);
+      gain.gain.exponentialRampToValueAtTime(Math.min(1, outVol), t0 + 0.01);
       gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
       osc.connect(gain);
       gain.connect(ac.destination);
@@ -143,11 +147,11 @@
     hurt: 200, level: 380, warn: 1200, boss: 600, balloon: 600,
     gameover: 600, start: 300, select: 90,
     bossdown: 700, reward: 500, rewardHeart: 350,
-    feed: 160, unlock: 600
+    feed: 160, unlock: 600, deny: 200
   };
 
   function sfx(name) {
-    if (muted) return;
+    if (muted || !sfxOn || sfxVol <= 0) return;
     var t = nowMs();
     var gap = SFX_GAP[name] || 34;
     if (lastSfx[name] && t - lastSfx[name] < gap) return;
@@ -195,6 +199,10 @@
         setTimeout(function () { tone(659, 0.09, 'square', 0.05, 784); }, 90);
         setTimeout(function () { tone(784, 0.09, 'square', 0.05, 1046); }, 180);
         setTimeout(function () { tone(1046, 0.18, 'triangle', 0.05, 1318); }, 270);
+        break;
+      /* 상점 — 코인 부족 (낮게 뚝 떨어지는 소리) */
+      case 'deny':
+        tone(220, 0.12, 'square', 0.045, 150);
         break;
     }
   }
@@ -269,6 +277,40 @@
     }
     var s = $('bgmVol');
     if (s) s.value = String(Math.round(bgmVol * 100));
+    var n = $('bgmVolNum');
+    if (n) n.textContent = Math.round(bgmVol * 100) + '%';
+  }
+
+  /* ═══════════ 효과음(SFX) 음량 · 음소거 ═══════════ */
+  function sfxInit() {
+    sfxOn = loadStr(KEY.sfxOn, '1') !== '0';
+    sfxVol = clamp(loadNum(KEY.sfxVol, 100) / 100, 0, 1);
+    updateSfxUi();
+  }
+
+  function toggleSfx() {
+    sfxOn = !sfxOn;
+    saveStr(KEY.sfxOn, sfxOn ? '1' : '0');
+    updateSfxUi();
+    if (sfxOn && sfxVol > 0) sfx('select');
+  }
+
+  function setSfxVolume(v) {
+    sfxVol = clamp(v, 0, 1);
+    saveNum(KEY.sfxVol, Math.round(sfxVol * 100));
+    updateSfxUi();
+  }
+
+  function updateSfxUi() {
+    var b = $('sfxToggleBtn');
+    if (b) {
+      b.textContent = sfxOn ? '🔔 효과음 켜짐' : '🔔 효과음 꺼짐';
+      b.classList.toggle('is-off', !sfxOn);
+    }
+    var s = $('sfxVol');
+    if (s) s.value = String(Math.round(sfxVol * 100));
+    var n = $('sfxVolNum');
+    if (n) n.textContent = Math.round(sfxVol * 100) + '%';
   }
 
   /* ═══════════ 게임 배속 (최대 3배속) ═══════════ */
@@ -278,23 +320,32 @@
   function speedLabel(mul) { return String(mul) + '×'; }
 
   function updateSpeedUi() {
+    var locked = speedLocked();
+    if (locked) { gameSpeed = 1; speedIdx = 0; }   /* 미구매 상태: 1× 고정 */
     var b = $('speedBtn');
     if (b) {
-      b.textContent = speedLabel(gameSpeed);
-      if (gameSpeed > 1) b.classList.add('is-fast'); else b.classList.remove('is-fast');
-      b.setAttribute('aria-label', '게임 배속 바꾸기 (지금 ' + speedLabel(gameSpeed) + ')');
-      b.setAttribute('title', '게임 배속 ' + speedLabel(gameSpeed) + ' (누르면 다음 배속 · T)');
+      b.textContent = locked ? '1×🔒' : speedLabel(gameSpeed);
+      b.classList.toggle('is-fast', !locked && gameSpeed > 1);
+      b.classList.toggle('is-locked', locked);
+      b.setAttribute('aria-label', locked ? '게임 배속 잠금 — 상점에서 해금 가능' : ('게임 배속 바꾸기 (지금 ' + speedLabel(gameSpeed) + ')'));
+      b.setAttribute('title', locked ? '게임 배속 잠금 — 상점에서 해금 가능' : ('게임 배속 ' + speedLabel(gameSpeed) + ' (누르면 다음 배속 · T)'));
     }
     var segs = document.querySelectorAll('.speed-seg');
     for (var i = 0; i < segs.length; i++) {
       var v = Number(segs[i].getAttribute('data-speed'));
-      var on = Math.abs(v - gameSpeed) < 0.001;
-      if (on) segs[i].classList.add('is-on'); else segs[i].classList.remove('is-on');
+      var isOne = Math.abs(v - 1) < 0.001;
+      var segLocked = locked && !isOne;
+      var on = locked ? isOne : (Math.abs(v - gameSpeed) < 0.001);
+      segs[i].classList.toggle('is-on', on);
+      segs[i].classList.toggle('is-locked', segLocked);
+      segs[i].textContent = segLocked ? (speedLabel(v) + '🔒') : speedLabel(v);
       segs[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+      segs[i].setAttribute('aria-label', segLocked ? (speedLabel(v) + ' 잠금 — 상점에서 해금 가능') : ('게임 배속 ' + speedLabel(v)));
     }
   }
 
   function setSpeedIndex(i) {
+    if (speedLocked()) { toast('상점에서 해금 가능! 🛒'); return; }
     speedIdx = ((i % SPEEDS.length) + SPEEDS.length) % SPEEDS.length;
     gameSpeed = SPEEDS[speedIdx];
     updateSpeedUi();
@@ -302,6 +353,7 @@
   }
 
   function setSpeed(mul) {
+    if (speedLocked()) { toast('상점에서 해금 가능! 🛒'); return; }
     var idx = SPEEDS.indexOf(Number(mul));
     if (idx < 0) return;   /* 목록에 없는 배속은 무시 (최대 3배속) */
     setSpeedIndex(idx);
@@ -324,7 +376,11 @@
     coins: 'ss_paw_coins',
     dogUnlock: 'ss_dog_unlock',
     fullCat: 'ss_full_cat',
-    fullDog: 'ss_full_dog'
+    fullDog: 'ss_full_dog',
+    sfxOn: 'ss_sfx_on',
+    sfxVol: 'ss_sfx_vol',
+    shopSpeed: 'ss_shop_speed',
+    shopMap: 'ss_shop_map'
   };
   function loadNum(k, d) {
     try {
@@ -352,11 +408,31 @@
   var COIN_PER_BOSS = 15;     /* 보스 처치 1마리당 15코인 */
   var EARLY_END_SEC = 15;     /* 이 시간 안에 여기까지만 하면 포만감 미소모 */
 
+  /* 상점 아이템 (v2.2) — 산 것은 localStorage에 영구 저장 */
+  var SHOP_ITEMS = {
+    speed: {
+      id: 'speed', name: '마법의 게임 배속', price: 300,
+      desc: '시간을 비틀어 간식을 최대 3배 빠르게 던지는 비밀의 회중시계. 바쁜 집사나 성격 급한 냥멍이에게 안성맞춤이라옹.'
+    },
+    map: {
+      id: 'map', name: '다 보여 지도', price: 200,
+      desc: '골목길 배고픈 친구들 위치까지 손바닥 보듯 훤히 비추는 낡은 양피지. 길치라도 황금 간식 상자를 놓칠 일이 없다옹.'
+    }
+  };
+  var SHOP_IDS = ['speed', 'map'];
+
   var meta = {
     coins: 0,
     dogUnlocked: false,
-    fullness: { cat: MAX_FULL, dog: MAX_FULL }
+    fullness: { cat: MAX_FULL, dog: MAX_FULL },
+    shop: { speed: false, map: false }
   };
+
+  function hasShopItem(id) {
+    return !!(meta.shop && meta.shop[id]);
+  }
+  function speedLocked() { return !hasShopItem('speed'); }
+  function mapLocked() { return !hasShopItem('map'); }
 
   function clampFull(n) {
     n = Math.round(Number(n));
@@ -370,6 +446,8 @@
     /* 처음 실행할 때는 두 캐릭터 모두 포만감 5칸(최대)에서 시작한다 */
     meta.fullness.cat = clampFull(loadNum(KEY.fullCat, MAX_FULL));
     meta.fullness.dog = clampFull(loadNum(KEY.fullDog, MAX_FULL));
+    meta.shop.speed = loadStr(KEY.shopSpeed, '0') === '1';
+    meta.shop.map = loadStr(KEY.shopMap, '0') === '1';
   }
 
   function saveMeta() {
@@ -377,13 +455,15 @@
     saveStr(KEY.dogUnlock, meta.dogUnlocked ? '1' : '0');
     saveNum(KEY.fullCat, meta.fullness.cat);
     saveNum(KEY.fullDog, meta.fullness.dog);
+    saveStr(KEY.shopSpeed, meta.shop.speed ? '1' : '0');
+    saveStr(KEY.shopMap, meta.shop.map ? '1' : '0');
   }
 
   function fullnessOf(ch) {
     return clampFull(meta.fullness[ch === 'dog' ? 'dog' : 'cat']);
   }
 
-  /* 포만감 → 공격력 배율: 1~5칸은 칸당 +5%, 0칸이면 -10% */
+  /* 포만감 → 간식 파워 배율: 1~5칸은 칸당 +5%, 0칸이면 -10% */
   function fullnessAtkMul(ch) {
     var f = fullnessOf(ch);
     return f <= 0 ? 0.90 : 1 + f * 0.05;
@@ -391,8 +471,8 @@
 
   function atkModInfo(ch) {
     var f = fullnessOf(ch);
-    if (f <= 0) return { text: '공격력 -10%', cls: 'is-down', full: 0 };
-    return { text: '공격력 +' + (f * 5) + '%', cls: f >= MAX_FULL ? 'is-max' : 'is-up', full: f };
+    if (f <= 0) return { text: '간식 파워 -10%', cls: 'is-down', full: 0 };
+    return { text: '간식 파워 +' + (f * 5) + '%', cls: f >= MAX_FULL ? 'is-max' : 'is-up', full: f };
   }
 
   /* ═══════════ 스프라이트 그리기 ═══════════ */
@@ -532,7 +612,7 @@
       invulnDur: isDog ? 1.25 : 1.35,
       magnet: isDog ? 79 : 67,
       dmgMul: 1,
-      fullMul: fullnessAtkMul(isDog ? 'dog' : 'cat'),  /* 포만감에 따른 공격력 배율 */
+      fullMul: fullnessAtkMul(isDog ? 'dog' : 'cat'),  /* 포만감에 따른 간식 파워 배율 */
       cdMul: isDog ? 1.0 : 0.85,
       projBonus: 0,
       invuln: 0,
@@ -576,7 +656,7 @@
       name: '츄르 샷', spr: 'churu', max: 5,
       desc: function (lv) {
         if (lv === 0) return '멀리 있는 냥멍이에게 강한 한 방 츄르 저격! 잠깐 느려져요.';
-        return '저격 데미지 ' + (Math.round((4 + lv * 1) * 10) / 10) + ' · 슬로우' + (lv >= 5 ? ' · 두 갈래' : (lv >= 4 ? ' · 관통' : ''));
+        return '저격 간식 파워 ' + (Math.round((4 + lv * 1) * 10) / 10) + ' · 슬로우' + (lv >= 5 ? ' · 두 갈래' : (lv >= 4 ? ' · 관통' : ''));
       },
       cd: function (lv) { return Math.max(0.45, 0.88 - 0.08 * (lv - 1)) / WORLD_SPEED; },
       fire: function (lv) {
@@ -604,7 +684,7 @@
       name: '개껌 부메랑', spr: 'gum', max: 5,
       desc: function (lv) {
         if (lv === 0) return '개껌을 던졌다가 되받아와요. 여러 번 맞힐 수 있어요.';
-        return '개껌 데미지 ' + Math.round((1.875 + lv * 0.925) * 10) / 10 + ' · 왕복 관통';
+        return '개껌 간식 파워 ' + Math.round((1.875 + lv * 0.925) * 10) / 10 + ' · 왕복 관통';
       },
       cd: function (lv) { return (Math.max(0.6, 1.15 - 0.11 * (lv - 1)) / 0.75) / WORLD_SPEED; },
       fire: function (lv) {
@@ -632,7 +712,7 @@
       name: '연어 쿠키 산탄', spr: 'cookie', max: 5,
       desc: function (lv) {
         if (lv === 0) return '연어 쿠키를 부채꼴로 흩뿌려요. 가까운 적에게 강해요.';
-        return (2 + lv) + '발 산탄 · 데미지 ' + Math.round((1.15 + lv * 0.45) * 10) / 10;
+        return (2 + lv) + '발 산탄 · 간식 파워 ' + Math.round((1.15 + lv * 0.45) * 10) / 10;
       },
       cd: function (lv) { return (Math.max(0.5, 0.95 - 0.08 * (lv - 1)) / 0.7) / WORLD_SPEED; },
       fire: function (lv) {
@@ -659,7 +739,7 @@
       name: '고구마 말랭이 오라', spr: 'potato', max: 5,
       desc: function (lv) {
         if (lv === 0) return '고구마 향으로 주변을 밀어내고 3초간 잔향 피해를 줘요.';
-        return '범위 ' + Math.round(30 + lv * 6) + ' · 데미지 ' + Math.round((1 + lv * 0.6) * 10) / 10 + ' · 잔향 도트(3초)';
+        return '범위 ' + Math.round(30 + lv * 6) + ' · 간식 파워 ' + Math.round((1 + lv * 0.6) * 10) / 10 + ' · 잔향 도트(3초)';
       },
       cd: function (lv) { return Math.max(0.55, 1.25 - 0.11 * lv) / WORLD_SPEED; },
       fire: function (lv) {
@@ -686,7 +766,7 @@
             var kdx = e.x - player.x, kdy = e.y - player.y;
             var kd = Math.sqrt(kdx * kdx + kdy * kdy) || 1;
             damageEnemy(e, dmg, (kdx / kd) * kbForce, (kdy / kd) * kbForce, 0);
-            /* 잔향 도트딜 (중첩 불가): 3초간 공격력의 30% × 2회 */
+            /* 잔향 도트딜 (중첩 불가): 3초간 간식 파워의 30% × 2회 */
             if (e.state === 'walk' && !(e.dotTicks > 0)) {
               e.dotDmg = dmg * 0.30;
               e.dotTicks = 2;
@@ -709,7 +789,7 @@
       name: '참치캔 폭탄', spr: 'tuna', max: 5,
       desc: function (lv) {
         if (lv === 0) return '참치캔을 통통 던져 터뜨려요. 한 번에 여러 마리를 배불려요.';
-        return '폭발 범위 ' + Math.round(28 + lv * 4) + ' · 데미지 ' + Math.round((3.5 + lv * 2.5) * 10) / 10;
+        return '폭발 범위 ' + Math.round(28 + lv * 4) + ' · 간식 파워 ' + Math.round((3.5 + lv * 2.5) * 10) / 10;
       },
       cd: function (lv) { return Math.max(1.5, 2.6 - 0.22 * lv) / WORLD_SPEED; },
       fire: function (lv) {
@@ -738,7 +818,7 @@
   var PASSIVES = {
     pouch: {
       name: '간식 주머니', spr: 'icon_pouch', max: 4,
-      desc: function (lv) { return '모든 간식 데미지 +14%, 최대 체력 +10'; }
+      desc: function (lv) { return '모든 간식 파워 +14%, 최대 체력 +10'; }
     },
     collar: {
       name: '자석 목줄', spr: 'icon_collar', max: 3,
@@ -876,7 +956,7 @@
     $('bossName').textContent = boss.name;
   }
 
-  /* ═══════════ 데미지 / 배부름 ═══════════ */
+  /* ═══════════ 간식 파워 / 배부름 ═══════════ */
   function fmtDmg(v) {
     if (v >= 10) return String(Math.round(v));
     var r = Math.round(v * 10) / 10;
@@ -1318,9 +1398,9 @@
     return level <= 15 ? Math.round(base * 1.3) : base;
   }
 
-  /* 성장 카드 (공격력 5회 · 쿨감 3회 · 투사체 2회 · 이속 5회 상한, 이후 포만감 회복) */
+  /* 성장 카드 (간식 파워 5회 · 쿨감 3회 · 투사체 2회 · 이속 5회 상한, 이후 포만감 회복) */
   var GROWTH = {
-    atk: { name: '간식 파워', spr: 'crown', max: 5, desc: function () { return '모든 간식 공격력 +10% (최대 5회)'; } },
+    atk: { name: '간식 파워', spr: 'crown', max: 5, desc: function () { return '모든 간식 파워 +10% (최대 5회)'; } },
     cd: { name: '빠른 손놀림', spr: 'churu', max: 3, desc: function () { return '간식을 던지는 간격 -10% (최대 3회)'; } },
     proj: { name: '하나 더!', spr: 'cookie', max: 2, desc: function () { return '던지는 간식이 1개 더! (최대 2회)'; } },
     spd: { name: '가벼운 발', spr: 'potato', max: 5, desc: function () { return '이동 속도 +10% (최대 5회)'; } }
@@ -1538,7 +1618,7 @@
     return true;
   }
 
-  /* ═══════════ 피해 ═══════════ */
+  /* ═══════════ 간식 파워 적용 ═══════════ */
   function hurtPlayer(dmg) {
     if (G.mode !== 'playing' || !player) return;
     if (player.invuln > 0) return;
@@ -1707,7 +1787,7 @@
         fullMsg = '포만감 1칸 소모 (' + fullAfter + '/' + MAX_FULL + ' 남음)';
       } else {
         meta.fullness[settleCh] = 0;
-        fullMsg = '포만감이 이미 0칸이에요 (공격력 -10%)';
+        fullMsg = '포만감이 이미 0칸이에요 (간식 파워 -10%)';
       }
       meta.coins = Math.max(0, meta.coins) + earned;
       saveMeta();
@@ -1952,9 +2032,11 @@
       if (G.mode === 'over') finishOver();
     }
     if (k === 'Escape' || k === 'p' || k === 'P') togglePause();
-    if (k === 'm' || k === 'M') toggleMute();
-    /* 배속 버튼과 같은 순환: 1× → 1.5× → 2× → 3× (누르고 있을 때 연속으로 돌지 않게 repeat은 무시) */
+    /* 배속 버튼과 같은 순환: 1× → 1.5× → 2× → 3× (누르고 있을 때 연속으로 돌지 않게 repeat은 무시)
+       '마법의 게임 배속'을 사기 전에는 잠금(상점에서 해금 가능 토스트) */
     if ((k === 't' || k === 'T') && !e.repeat && (G.mode === 'playing' || G.mode === 'paused' || G.mode === 'levelup')) cycleSpeed();
+    /* M: 미니맵 표시/숨김 ('다 보여 지도'를 사기 전에는 잠금) */
+    if ((k === 'm' || k === 'M') && !e.repeat) toggleMap();
     if (G.mode === 'playing' && !G.moved) markMoved();
   }
   function onKeyUp(e) { keys[e.key] = false; }
@@ -3040,23 +3122,30 @@
     if (mapCtx) mapCtx.imageSmoothingEnabled = false;
   }
 
-  /* 게임 중에만 도크를 보이고(게임오버 컷신은 숨김), 미니맵은 토글 상태를 따른다 */
+  /* 게임 중에만 도크를 보이고(게임오버 컷신은 숨김), 미니맵은 토글 상태를 따른다.
+     '다 보여 지도'를 사기 전에는 미니맵 버튼·미니맵 모두 잠금 상태로 보인다 */
   function syncMapDock(force) {
     var onGame = (G.mode === 'playing' || G.mode === 'levelup' || G.mode === 'paused' || G.mode === 'chest');
-    var key = (onGame ? 1 : 0) + '' + (mapOn ? 1 : 0);
+    var locked = mapLocked();
+    var key = (onGame ? 1 : 0) + '' + (mapOn ? 1 : 0) + '' + (locked ? 1 : 0);
     if (!force && key === mapDockState) return;
     mapDockState = key;
     var dock = $('mapDock');
     if (dock) dock.hidden = !onGame;
-    if (mapWrap) mapWrap.hidden = !mapOn;
+    if (mapWrap) mapWrap.hidden = locked || !mapOn;
     var b = $('mapBtn');
     if (b) {
-      if (mapOn) b.classList.remove('is-off'); else b.classList.add('is-off');
-      b.setAttribute('aria-pressed', mapOn ? 'true' : 'false');
+      b.classList.toggle('is-locked', locked);
+      b.classList.toggle('is-off', !locked && !mapOn);
+      b.textContent = locked ? '🔒' : '🗺';
+      b.setAttribute('aria-pressed', locked ? 'false' : (mapOn ? 'true' : 'false'));
+      b.setAttribute('aria-label', locked ? '미니맵 잠금 — 상점에서 해금 가능' : '미니맵 표시/숨기기');
+      b.setAttribute('title', locked ? '미니맵 잠금 (상점에서 해금 가능)' : '미니맵');
     }
   }
 
   function toggleMap() {
+    if (mapLocked()) { toast('상점에서 해금 가능! 🗺'); return; }
     mapOn = !mapOn;
     saveStr(KEY.map, mapOn ? '1' : '0');
     syncMapDock(true);
@@ -3064,7 +3153,7 @@
   }
 
   function drawMinimap() {
-    if (!mapOn || !mapCtx || !player) return;
+    if (mapLocked() || !mapOn || !mapCtx || !player) return;
     var S = 104, g = mapCtx, d = mapDpr;
     var pad = 7;
     var inner = S - pad * 2;
@@ -3386,6 +3475,10 @@
     }
   }
 
+  /* 포만감 5칸 게이지 — 둥근 CSS 원 대신 도트 하트 캔버스 5칸으로 그린다.
+     빈 칸은 어두운 도트 윤곽선(SPR.full_off), 채워진 칸은 금색 하트(SPR.full_on). */
+  var FULL_PIP_W = 8, FULL_PIP_H = 7;
+
   function buildFullGauges() {
     var list = document.querySelectorAll('.full-gauge');
     for (var i = 0; i < list.length; i++) {
@@ -3393,11 +3486,23 @@
       if (el.children.length === MAX_FULL) continue;
       el.innerHTML = '';
       for (var j = 0; j < MAX_FULL; j++) {
-        var cell = document.createElement('i');
-        cell.className = 'is-off';
-        el.appendChild(cell);
+        var c = document.createElement('canvas');
+        c.width = FULL_PIP_W;
+        c.height = FULL_PIP_H;
+        c.className = 'full-pip is-off';
+        c.setAttribute('aria-hidden', 'true');
+        el.appendChild(c);
       }
     }
+  }
+
+  function drawFullPip(c, on) {
+    var g = c.getContext('2d');
+    if (!g) return;
+    g.clearRect(0, 0, c.width, c.height);
+    g.imageSmoothingEnabled = false;
+    var s = on ? SPR.full_on : SPR.full_off;
+    if (s) g.drawImage(s.canvas, 0, 0, s.w, s.h, 0, 0, s.w, s.h);
   }
 
   function renderFullGauges() {
@@ -3407,7 +3512,10 @@
       var ch = el.getAttribute('data-char') === 'dog' ? 'dog' : 'cat';
       var f = fullnessOf(ch);
       for (var j = 0; j < el.children.length; j++) {
-        el.children[j].className = j < f ? 'is-on' : 'is-off';
+        var on = j < f;
+        el.children[j].className = on ? 'full-pip is-on' : 'full-pip is-off';
+        el.children[j].setAttribute('data-on', on ? '1' : '0');
+        drawFullPip(el.children[j], on);
       }
       el.setAttribute('aria-label', (ch === 'dog' ? '시바견' : '치즈냥') + ' 포만감 ' + f + '/' + MAX_FULL);
     }
@@ -3466,6 +3574,144 @@
     }
   }
 
+  /* ═══════════ 상점 · 턱시도 고양이 상인 (v2.2) ═══════════ */
+  var shopSelected = null;
+  var SHOP_LINES = {
+    enter: '이쪽일세, 이방인... 아니, 이방냥. 사업 얘기나 좀 해보는 게 어떻겠냥?',
+    select: '워리유 봐아아~잉?(무엇을 구매할 텐가?)',
+    bought: '히히히헿!! 고맙다옹.',
+    poor: '돈이 모자라잖냥!! 이방냥!'
+  };
+
+  /* 플레이 탭에서 고른 캐릭터에 맞춰 '이방냥' ↔ '이방멍'으로 바뀐다 */
+  function npcLine(kind) {
+    var t = SHOP_LINES[kind] || '';
+    return chosenChar === 'dog' ? t.split('이방냥').join('이방멍') : t;
+  }
+
+  function setShopLine(kind) {
+    var p = $('shopSay');
+    if (p) p.textContent = npcLine(kind);
+    var b = $('shopBubble');
+    if (b) {
+      b.classList.remove('is-pop');
+      void b.offsetWidth;
+      b.classList.add('is-pop');
+    }
+  }
+
+  /* 턱시도 고양이 상인 도트 스프라이트를 상점 캔버스에 3배로 선명하게 */
+  function drawShopNpc() {
+    var c = $('shopNpc');
+    if (!c) return;
+    var g = c.getContext('2d');
+    if (!g) return;
+    g.clearRect(0, 0, c.width, c.height);
+    g.imageSmoothingEnabled = false;
+    var s = SPR.npc_merchant;
+    if (!s) return;
+    var sc = Math.max(1, Math.floor(Math.min(c.width / s.w, c.height / s.h)));
+    var w = s.w * sc, h = s.h * sc;
+    g.drawImage(s.canvas, 0, 0, s.w, s.h, Math.round((c.width - w) / 2), Math.round((c.height - h) / 2), w, h);
+  }
+
+  function paintShopIcons() {
+    var list = document.querySelectorAll('canvas[data-shop-icon]');
+    for (var i = 0; i < list.length; i++) {
+      var c = list[i];
+      var id = c.getAttribute('data-shop-icon');
+      var s = SPR['shop_' + id];
+      if (!s) continue;
+      var g = c.getContext('2d');
+      if (!g) continue;
+      g.clearRect(0, 0, c.width, c.height);
+      g.imageSmoothingEnabled = false;
+      var sc = Math.max(1, Math.floor(Math.min(c.width / s.w, c.height / s.h)));
+      var w = s.w * sc, h = s.h * sc;
+      g.drawImage(s.canvas, 0, 0, s.w, s.h, Math.round((c.width - w) / 2), Math.round((c.height - h) / 2), w, h);
+    }
+  }
+
+  function renderShop() {
+    for (var i = 0; i < SHOP_IDS.length; i++) {
+      var id = SHOP_IDS[i];
+      var item = SHOP_ITEMS[id];
+      var card = document.querySelector('.shop-card[data-shop="' + id + '"]');
+      if (!card) continue;
+      var owned = hasShopItem(id);
+      var poor = !owned && meta.coins < item.price;
+      var sel = shopSelected === id;
+      card.classList.toggle('is-owned', owned);
+      card.classList.toggle('is-selected', sel);
+      card.classList.toggle('is-poor', poor);
+      card.setAttribute('aria-pressed', sel ? 'true' : 'false');
+      var badge = card.querySelector('[data-shop-badge="' + id + '"]');
+      if (badge) {
+        badge.textContent = owned ? '보유 중 ✓' : (poor ? '코인 부족' : '구매');
+        badge.classList.toggle('is-owned', owned);
+        badge.classList.toggle('is-poor', poor);
+      }
+    }
+    var btn = $('shopBuyBtn');
+    if (btn) {
+      if (!shopSelected) {
+        btn.disabled = true;
+        btn.textContent = '아이템을 골라 주세요';
+      } else if (hasShopItem(shopSelected)) {
+        btn.disabled = true;
+        btn.textContent = SHOP_ITEMS[shopSelected].name + ' · 이미 보유 중';
+      } else {
+        btn.disabled = false;
+        btn.textContent = SHOP_ITEMS[shopSelected].name + ' 구매 · ' + SHOP_ITEMS[shopSelected].price + ' 코인';
+      }
+    }
+  }
+
+  /* 상점 탭에 들어올 때마다 선택을 비우고 입장 대사를 띄운다 */
+  function openShop() {
+    shopSelected = null;
+    drawShopNpc();
+    paintShopIcons();
+    setShopLine('enter');
+    renderShop();
+  }
+
+  function selectShopItem(id) {
+    if (!SHOP_ITEMS[id]) return;
+    shopSelected = id;
+    setShopLine('select');
+    renderShop();
+    sfx('select');
+  }
+
+  function buyShopItem() {
+    var id = shopSelected;
+    if (!id || !SHOP_ITEMS[id]) return false;
+    var item = SHOP_ITEMS[id];
+    if (hasShopItem(id)) {
+      renderShop();
+      return false;
+    }
+    if (meta.coins < item.price) {
+      setShopLine('poor');
+      sfx('deny');
+      toast('발바닥 코인이 부족해요! (보유 ' + meta.coins + ' / ' + item.price + ')');
+      renderShop();
+      return false;
+    }
+    meta.coins -= item.price;
+    meta.shop[id] = true;
+    saveMeta();
+    setShopLine('bought');
+    sfx('unlock');
+    updateSpeedUi();
+    syncMapDock(true);
+    updateMetaUi();
+    renderShop();
+    toast(item.name + ' 구매 완료! 🎉');
+    return true;
+  }
+
   function updateMetaUi() {
     var cn = $('titleCoinNum');
     if (cn) cn.textContent = String(meta.coins);
@@ -3489,6 +3735,7 @@
     renderFullGauges();
     renderAtkMods();
     renderCareButtons();
+    renderShop();
   }
 
   /* 사료 주기 도트 반응 (콩콩 뛰기 + '+1 ♥') */
@@ -3525,7 +3772,7 @@
     sfx('feed');
     reactCareChar(ch);
     updateMetaUi();
-    toast(name + ' 포만감 +1 (' + meta.fullness[ch] + '/' + MAX_FULL + ') · 공격력 +' + (meta.fullness[ch] * 5) + '%');
+    toast(name + ' 포만감 +1 (' + meta.fullness[ch] + '/' + MAX_FULL + ') · 간식 파워 +' + (meta.fullness[ch] * 5) + '%');
     return true;
   }
 
@@ -3548,21 +3795,27 @@
   }
 
   function setTitleTab(tab) {
-    titleTab = tab === 'care' ? 'care' : 'play';
-    var playBtn = $('tabPlay'), careBtn = $('tabCare');
-    var playPanel = $('tabPanelPlay'), carePanel = $('tabPanelCare');
-    if (playBtn) {
-      playBtn.classList.toggle('is-on', titleTab === 'play');
-      playBtn.setAttribute('aria-selected', titleTab === 'play' ? 'true' : 'false');
+    titleTab = (tab === 'care' || tab === 'shop') ? tab : 'play';
+    var tabs = {
+      play: [$('tabPlay'), $('tabPanelPlay')],
+      care: [$('tabCare'), $('tabPanelCare')],
+      shop: [$('tabShop'), $('tabPanelShop')]
+    };
+    for (var key in tabs) {
+      if (!tabs.hasOwnProperty(key)) continue;
+      var btn = tabs[key][0], panel = tabs[key][1];
+      var on = (key === titleTab);
+      if (btn) {
+        btn.classList.toggle('is-on', on);
+        btn.setAttribute('aria-selected', on ? 'true' : 'false');
+      }
+      if (panel) panel.hidden = !on;
     }
-    if (careBtn) {
-      careBtn.classList.toggle('is-on', titleTab === 'care');
-      careBtn.setAttribute('aria-selected', titleTab === 'care' ? 'true' : 'false');
-    }
-    if (playPanel) playPanel.hidden = titleTab !== 'play';
-    if (carePanel) carePanel.hidden = titleTab !== 'care';
     if (titleTab === 'care') {
       drawCharPreviews();
+      updateMetaUi();
+    } else if (titleTab === 'shop') {
+      openShop();
       updateMetaUi();
     }
   }
@@ -3599,10 +3852,27 @@
       })(chars[i]);
     }
 
-    /* 플레이 / 돌보기 탭 */
-    var tabPlayBtn = $('tabPlay'), tabCareBtn = $('tabCare');
+    /* 플레이 / 돌보기 / 상점 탭 */
+    var tabPlayBtn = $('tabPlay'), tabCareBtn = $('tabCare'), tabShopBtn = $('tabShop');
     if (tabPlayBtn) tabPlayBtn.addEventListener('click', function () { sfx('select'); setTitleTab('play'); });
     if (tabCareBtn) tabCareBtn.addEventListener('click', function () { sfx('select'); setTitleTab('care'); });
+    if (tabShopBtn) tabShopBtn.addEventListener('click', function () { sfx('select'); setTitleTab('shop'); });
+
+    /* 상점: 아이템 카드 선택 → 구매 버튼 */
+    var shopCards = document.querySelectorAll('.shop-card');
+    for (i = 0; i < shopCards.length; i++) {
+      (function (el) {
+        el.addEventListener('click', function (e) {
+          if (e && e.stopPropagation) e.stopPropagation();
+          selectShopItem(el.getAttribute('data-shop'));
+        });
+      })(shopCards[i]);
+    }
+    var shopBuyBtn = $('shopBuyBtn');
+    if (shopBuyBtn) shopBuyBtn.addEventListener('click', function (e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      buyShopItem();
+    });
 
     /* 사료 주기 · 시바견 데려오기 */
     var feedBtns = document.querySelectorAll('[data-feed]');
@@ -3723,6 +3993,23 @@
       };
       vol.addEventListener('input', onVol);
       vol.addEventListener('change', onVol);
+    }
+
+    /* 효과음(SFX) 켜기/끄기 · 음량 슬라이더 */
+    var sfxBtn = $('sfxToggleBtn');
+    if (sfxBtn) sfxBtn.addEventListener('click', function (e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      toggleSfx();
+    });
+    var sfxVolEl = $('sfxVol');
+    if (sfxVolEl) {
+      var onSfxVol = function () {
+        var v = Number(sfxVolEl.value);
+        if (isNaN(v)) v = 100;
+        setSfxVolume(v / 100);
+      };
+      sfxVolEl.addEventListener('input', onSfxVol);
+      sfxVolEl.addEventListener('change', onSfxVol);
     }
 
     canvas.addEventListener('pointerdown', onPointerDown);
@@ -3881,8 +4168,11 @@
     updateSpeedUi();
     bindUI();
     bgmInit();
+    sfxInit();
     mapInit();
     paintCoinCanvases();
+    drawShopNpc();
+    paintShopIcons();
     setTitleTab('play');
     updateMetaUi();
     drawCharPreviews();
@@ -3976,7 +4266,11 @@
     aura: function () { return { R: potatoRadius(), mode: G.mode, t: G.t }; },
     /* v2.1 발바닥 코인 · 돌보기 검증용 */
     getMeta: function () {
-      return { coins: meta.coins, dogUnlocked: meta.dogUnlocked, fullness: { cat: meta.fullness.cat, dog: meta.fullness.dog } };
+      return {
+        coins: meta.coins, dogUnlocked: meta.dogUnlocked,
+        fullness: { cat: meta.fullness.cat, dog: meta.fullness.dog },
+        shop: { speed: meta.shop.speed, map: meta.shop.map }
+      };
     },
     setMeta: function (o) {
       if (!o) return;
@@ -3986,7 +4280,13 @@
         if (o.fullness.cat !== undefined) meta.fullness.cat = clampFull(o.fullness.cat);
         if (o.fullness.dog !== undefined) meta.fullness.dog = clampFull(o.fullness.dog);
       }
+      if (o.shop) {
+        if (o.shop.speed !== undefined) meta.shop.speed = !!o.shop.speed;
+        if (o.shop.map !== undefined) meta.shop.map = !!o.shop.map;
+      }
       saveMeta();
+      updateSpeedUi();
+      syncMapDock(true);
       updateMetaUi();
     },
     feedChar: feedChar,
@@ -3996,7 +4296,24 @@
     getTitleTab: function () { return titleTab; },
     getChosenChar: function () { return chosenChar; },
     paintCoinCanvases: paintCoinCanvases,
-    toast: toast
+    toast: toast,
+    /* v2.2 상점 · 효과음 검증용 */
+    getShop: function () {
+      return {
+        selected: shopSelected,
+        say: $('shopSay') ? $('shopSay').textContent : '',
+        items: SHOP_ITEMS,
+        owned: { speed: hasShopItem('speed'), map: hasShopItem('map') },
+        locked: { speed: speedLocked(), map: mapLocked() }
+      };
+    },
+    selectShopItem: selectShopItem,
+    buyShopItem: buyShopItem,
+    hasShopItem: hasShopItem,
+    npcLine: npcLine,
+    sfxState: function () { return { on: sfxOn, vol: sfxVol }; },
+    setSfxVolume: setSfxVolume,
+    toggleSfx: toggleSfx
   };
 
   if (document.readyState === 'loading') {

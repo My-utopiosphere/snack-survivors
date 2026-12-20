@@ -846,7 +846,7 @@ canvas#game {
   background: var(--gold);
 }
 
-/* ── 일시정지: 소리 설정 ───────────────────── */
+/* ── 일시정지: 소리 설정 (BGM + 효과음) ──────── */
 .sound-box {
   margin-top: 12px;
   display: flex;
@@ -854,7 +854,15 @@ canvas#game {
   gap: 7px;
 }
 
+.sound-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .sound-btn {
+  flex: 0 0 auto;
+  min-width: 108px;
   font-family: var(--font-pixel);
   font-size: 12px;
   line-height: 1;
@@ -865,12 +873,15 @@ canvas#game {
   padding: 8px 8px 7px;
   box-shadow: 0 3px 0 var(--line);
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .sound-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--line); }
 .sound-btn.is-off { opacity: 0.55; }
 
 .vol-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -881,12 +892,25 @@ canvas#game {
   flex: 0 0 auto;
   font-size: 10px;
   color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.vol-num {
+  flex: 0 0 auto;
+  min-width: 32px;
+  text-align: right;
+  font-size: 10px;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .vol {
   -webkit-appearance: none;
   appearance: none;
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  min-width: 0;
+  width: 100%;
   height: 8px;
   background: var(--cream-deep);
   border: 2px solid var(--line);
@@ -1292,6 +1316,13 @@ canvas#game {
   opacity: 1;
 }
 
+/* 상점에서 '마법의 게임 배속'을 사기 전에는 잠금 표시 */
+.speed-toggle.is-locked {
+  color: var(--ink-soft);
+  background: var(--cream-deep);
+  opacity: 0.72;
+}
+
 .mini-map {
   width: 104px;
   height: 104px;
@@ -1336,6 +1367,11 @@ canvas#game {
 
 .map-toggle:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--shadow); }
 .map-toggle.is-off { opacity: 0.5; }
+.map-toggle.is-locked {
+  color: var(--ink-soft);
+  background: var(--cream-deep);
+  opacity: 0.66;
+}
 
 /* ── 건너뛰기 / 조이스틱 / 힌트 ─────────────── */
 .skip-btn {
@@ -1491,11 +1527,11 @@ canvas#game {
   font-variant-numeric: tabular-nums;
 }
 
-/* 플레이 / 돌보기 탭 */
+/* 플레이 / 돌보기 / 상점 탭 */
 .title-tabs {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 5px;
   margin: 4px 0 12px;
   padding: 4px;
   background: var(--cream-deep);
@@ -1529,7 +1565,7 @@ canvas#game {
 
 .tab-panel[hidden] { display: none; }
 
-/* 포만감 5칸 게이지 */
+/* 포만감 5칸 게이지 — 도트 하트 캔버스 (빈 칸은 어두운 도트 윤곽선) */
 .full-gauge {
   display: inline-flex;
   align-items: center;
@@ -1538,29 +1574,20 @@ canvas#game {
   line-height: 1;
 }
 
-.full-gauge i {
+.full-gauge canvas.full-pip {
   display: block;
-  width: 11px;
-  height: 11px;
-  border: 2px solid var(--line);
-  border-radius: 50%;
-  background: var(--panel);
+  width: 16px;
+  height: 14px;
+  image-rendering: pixelated;
+  background: transparent;
 }
 
-.full-gauge i.is-on {
-  background: var(--gold);
-  box-shadow: inset 0 -2px 0 var(--gold-deep);
-}
+.full-gauge canvas.full-pip.is-off { opacity: 0.92; }
 
-.full-gauge i.is-off {
-  background: var(--cream-deep);
-  opacity: 0.7;
-}
+.full-gauge-lg { gap: 3px; }
+.full-gauge-lg canvas.full-pip { width: 24px; height: 21px; }
 
-.full-gauge-lg { gap: 4px; }
-.full-gauge-lg i { width: 15px; height: 15px; }
-
-/* 공격력 보정 뱃지 (포만감 1칸당 +5% / 0칸이면 -10%) */
+/* 공격력 보정 뱃지 → 간식 파워 보정 뱃지 (포만감 1칸당 +5% / 0칸이면 -10%) */
 .atk-mod {
   display: inline-block;
   font-size: 9px;
@@ -1821,6 +1848,241 @@ canvas#game {
   to { opacity: 1; transform: translate(-50%, 0); }
 }
 
+/* ═════════════════════════════════════════════
+   v2.2 — 상점 탭 · 턱시도 고양이 상인 · 효과음 설정
+   ═════════════════════════════════════════════ */
+.shop-stage {
+  display: flex;
+  align-items: stretch;
+  gap: 9px;
+  margin: 2px 0 10px;
+}
+
+.shop-npc-box {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  width: 100px;
+  padding: 3px 1px 4px;
+  background: var(--cream-deep);
+  border: 2px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 3px 0 var(--shadow);
+}
+
+.shop-npc {
+  display: block;
+  width: 96px;
+  height: 120px;
+  image-rendering: pixelated;
+  animation: npc-bob 1.8s steps(2, end) infinite;
+}
+
+@keyframes npc-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shop-npc { animation: none; }
+}
+
+.shop-npc-tag {
+  font-size: 9px;
+  line-height: 1;
+  color: var(--pink-deep);
+  white-space: nowrap;
+}
+
+.shop-bubble {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-self: center;
+  padding: 8px 9px 9px;
+  text-align: left;
+  background: var(--panel);
+  border: 2px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 3px 0 var(--line);
+}
+
+.shop-bubble::before {
+  content: '';
+  position: absolute;
+  left: -10px;
+  top: 50%;
+  margin-top: -8px;
+  width: 0;
+  height: 0;
+  border-top: 8px solid transparent;
+  border-bottom: 8px solid transparent;
+  border-right: 10px solid var(--line);
+}
+
+.shop-bubble::after {
+  content: '';
+  position: absolute;
+  left: -6px;
+  top: 50%;
+  margin-top: -5px;
+  width: 0;
+  height: 0;
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+  border-right: 7px solid var(--panel);
+}
+
+.shop-bubble.is-pop { animation: bubble-pop 0.18s steps(2, end); }
+@keyframes bubble-pop {
+  from { transform: translateY(3px) scale(0.97); }
+  to { transform: translateY(0) scale(1); }
+}
+
+.shop-bubble-name {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 9px;
+  line-height: 1;
+  color: var(--pink-deep);
+  letter-spacing: 1px;
+}
+
+.shop-say {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--ink);
+  word-break: keep-all;
+}
+
+.shop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.shop-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 8px 8px;
+  font-family: var(--font-pixel);
+  color: var(--ink);
+  text-align: left;
+  background: var(--cream-deep);
+  border: 3px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 4px 0 var(--line);
+  cursor: pointer;
+  transition: transform 0.08s steps(2, end);
+}
+
+.shop-card:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--line); }
+
+.shop-card.is-selected {
+  background: var(--pink-soft);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 var(--line), 0 0 0 3px var(--gold);
+}
+
+.shop-card.is-owned { background: var(--cream); }
+.shop-card.is-owned.is-selected { background: var(--pink-soft); }
+
+.shop-icon {
+  flex: 0 0 auto;
+  display: block;
+  width: 42px;
+  height: 42px;
+  padding: 2px;
+  image-rendering: pixelated;
+  background: var(--panel);
+  border: 2px solid var(--line);
+  border-radius: 5px;
+}
+
+.shop-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: block;
+}
+
+.shop-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin-bottom: 3px;
+}
+
+.shop-name {
+  font-size: 13px;
+  line-height: 1.1;
+  color: var(--pink-deep);
+}
+
+.shop-price {
+  font-size: 9px;
+  line-height: 1;
+  padding: 2px 4px 1px;
+  color: #4a2f22;
+  background: var(--gold);
+  border: 2px solid var(--line);
+  border-radius: 3px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.shop-card.is-poor .shop-price { background: #cfc7c0; color: #5b453c; }
+.shop-card.is-owned .shop-price { opacity: 0.45; text-decoration: line-through; }
+
+.shop-desc {
+  display: block;
+  font-size: 9px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+  word-break: keep-all;
+}
+
+.shop-badge {
+  flex: 0 0 auto;
+  align-self: flex-start;
+  font-size: 9px;
+  line-height: 1;
+  padding: 4px 5px 3px;
+  color: #fff6f9;
+  background: var(--pink-deep);
+  border: 2px solid var(--line);
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.shop-badge.is-owned {
+  color: #1f4a3a;
+  background: var(--mint);
+}
+
+.shop-buy { width: 100%; }
+.shop-buy:disabled {
+  color: var(--ink-soft);
+  background: var(--cream-deep);
+  box-shadow: 0 4px 0 var(--shadow);
+  cursor: default;
+  transform: none;
+}
+
+.shop-foot {
+  margin-top: 8px;
+  font-size: 9px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
 @media (min-width: 900px) and (min-height: 700px) {
   .coin-chip { font-size: 11px; }
   .coin-chip .coin-icon { width: 28px; height: 28px; }
@@ -1829,6 +2091,11 @@ canvas#game {
   .care-preview-wrap { width: 86px; height: 86px; }
   .care-preview { width: 82px; height: 82px; }
   .feed-btn, .unlock-btn { font-size: 11px; }
+  .shop-npc-box { width: 112px; }
+  .shop-npc { width: 108px; height: 135px; }
+  .shop-say { font-size: 12px; }
+  .shop-name { font-size: 14px; }
+  .shop-desc { font-size: 10px; }
 }
 
 /* 낮은 휴대폰 화면(예: 360×740): 타이틀이 스크롤 없이 한 화면에 들어오도록 살짝 줄임 */
@@ -1843,7 +2110,7 @@ canvas#game {
   .logo-main { font-size: 27px; margin: 1px 0 4px; }
   .logo-sub { font-size: 7px; }
   .tagline { font-size: 11px; line-height: 1.45; margin: 4px 0 8px; }
-  .title-tabs { margin: 2px 0 8px; padding: 3px; }
+  .title-tabs { margin: 2px 0 8px; padding: 3px; gap: 4px; }
   .title-tab { font-size: 12px; padding: 7px 4px 6px; }
   .char-label { font-size: 11px; margin-bottom: 5px; }
   .char-row { margin-bottom: 9px; gap: 8px; }
@@ -1863,4 +2130,16 @@ canvas#game {
   .care-preview-wrap { width: 66px; height: 66px; }
   .care-preview { width: 62px; height: 62px; }
   .care-card { padding: 6px 5px 8px; gap: 4px; }
+  .shop-stage { margin-bottom: 8px; }
+  .shop-list { gap: 6px; margin-bottom: 8px; }
+  .shop-card { padding: 5px 7px 6px; }
+  .shop-desc { font-size: 9px; line-height: 1.4; }
 }
+
+/* 아주 좁은 휴대폰: 돌보기 탭의 큰 포만감 하트가 카드 안에 들어오게 */
+@media (max-width: 380px) {
+  .full-gauge-lg { gap: 2px; }
+  .title-tab { letter-spacing: 0; }
+  .sound-btn { min-width: 96px; font-size: 11px; }
+}
+
