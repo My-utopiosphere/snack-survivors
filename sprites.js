@@ -445,6 +445,52 @@
     '.......oxxxxxxo.oxxxxxxo........'
   ];
 
+  /* ── v2.3.1: 상인 화난 표정 (10번 넘게 연타하면 하악질) ──
+     NPC_MERCHANT를 바탕으로 눈썹이 사납게 치켜올라가고(V자),
+     눈매가 매서워지며(찢어진 눈), 입을 벌려 하얀 송곳니가 드러난다. */
+  var NPC_MERCHANT_ANGRY = [
+    '...........oggo....oggo.........',
+    '..........ogddgo..ogddgo........',
+    '..........oGdddoooodddGo........',
+    '.........oGggggggggGgggo........',
+    '.ooooooooooogggggggggoo.........',
+    'obbbrbbbrbbgggGGGGGgggo.........',
+    'obBbbbrbbbggGGwkkkwGGggo........',
+    'obBbbbrnnnggGwwkkkwwGggo........',
+    'obBbbbrnnggGGyywkwyyGGdgo.......',
+    'obbbbbrnngGGkkakkkakkGdgo.......',
+    'obnnnnrnngGGkkwzzwwkkGdgo.......',
+    'obnnnnrnnGGGkwwooowwkGdgo.......',
+    'obnnnnrnngGWWkwooowkWWgdo.......',
+    'ommmbbrnnnPPppkwowkppppdooooo...',
+    'omMmmoggggppPpppppppppqdgggggo..',
+    'mmMmmogGGPpppqpppppcqqgGGGgwWwo.',
+    'ommmmggggrPpgggggggcgllggggWwWo.',
+    'ommmoGggdprpdggggglcllFFFFggwo..',
+    '.ooooGggdprpdggdllccclffffdggo..',
+    '....oGggdqpmdggdlccoCcfCCfdggo..',
+    '....oGggdqgqrggdlccoocfCffdggGo.',
+    '....oGggdGggmggdlcCCCcffffdggGo.',
+    '....oGggdGggdrgdllcccclllldggGo.',
+    '....oGggdGggdrgdlllllSSSSSdggGo.',
+    '....oGggdGdgdgrdlMMMMsosesdggGo.',
+    '....oGgggGdgdggdlmmmmsoeesdggGo.',
+    '...ogggggGdgdggdlffffSsssSdggGo.',
+    '...oggggGgddgggdlmCCmllRlldggGo.',
+    '...ogwWwGgddgggdlmmmmlleeldgggGo',
+    '...ogWwWGgddgggdlllllllelldgggGo',
+    '..ooggwgGgddgggdlBBBBBBBBldgggGo',
+    '.okkggGgGdgdgggdlBBBBBBBBldgggGo',
+    'okkkgGggGdgdgggdlbbbcbbbbldgggGo',
+    'okkggGggGdgdgggdlbbbcbbbbldgggGo',
+    'kkkggGgGdgdgggdlbbbbbbbnldgggGo',
+    'wwkggGggGdXxxxgdlXxxxllllldgggGo',
+    'wwwdgGdggdxxxXgdgxxxXooooogggggo',
+    'ooooooooooxxxxoooxxxxo....ooooo.',
+    '........ooXxxxo.oXxxxoo.........',
+    '.......oxxxxxxo.oxxxxxxo........'
+  ];
+
   var NPC_PAL = {
     o: '#1a141f', k: '#2e2633', K: '#473c50', w: '#f5f0f4', W: '#c9bcc9',
     y: '#ffe14d', a: '#e0a51f', z: '#ff9ec4',
@@ -550,6 +596,7 @@
   SPR.shop_speed = makeSprite(SHOP_SPEED14, { D: '#5a3240', C: '#ffd257', c: '#e0a02c', L: '#fff3b0', o: '#7a4a2b' });
   SPR.shop_map = makeSprite(SHOP_MAP14, { D: '#5a3a2a', S: '#c9ae72', s: '#f2dfa8', e: '#e0455f', o: '#a9713f' });
   SPR.npc_merchant = makeSprite(NPC_MERCHANT, NPC_PAL);
+  SPR.npc_merchant_angry = makeSprite(NPC_MERCHANT_ANGRY, NPC_PAL);
 
   /* ── v2.3: 시스템 이모지를 대신하는 UI 도트 아이콘 ──
      자물쇠 · 음표 · 종 · 스피커(켜짐/꺼짐) · 지도 · 일시정지 · 경고 · 플레이 · 다시하기 · 발바닥 · 카트 · 빨리감기 · 하트 */

@@ -139,6 +139,66 @@
     } catch (e4) { /* 조용히 무시 */ }
   }
 
+  /* v2.3.1: 고양이 하악질 '캬아악' — Web Audio 화이트 노이즈 버퍼에
+     하이패스·밴드패스 필터와 피치 하강 스윕(필터 중심주파수 + 낮은 톱니파)을
+     겹쳐 8비트 하악질을 만든다. sfxOn·sfxVol·muted 설정을 그대로 따른다. */
+  function hissSound() {
+    if (muted || !sfxOn || sfxVol <= 0 || !soundOK) return;
+    if (activeVoices >= MAX_VOICES) return;
+    var ac = ensureAudio();
+    if (!ac) return;
+    try {
+      var dur = 0.62;
+      var sr = ac.sampleRate || 44100;
+      var len = Math.max(1, Math.floor(sr * dur));
+      var buf = ac.createBuffer(1, len, sr);
+      var d = buf.getChannelData(0);
+      for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;   /* 화이트 노이즈 */
+      var t0 = ac.currentTime;
+      var src = ac.createBufferSource();
+      src.buffer = buf;
+      /* 하이패스 — 날카로운 숨소리가 쏴아 올라간다 */
+      var hp = ac.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.setValueAtTime(1400, t0);
+      hp.frequency.exponentialRampToValueAtTime(2800, t0 + dur * 0.55);
+      /* 밴드패스 — 중심주파수를 높은 곳에서 낮게 하강 스윕 */
+      var bp = ac.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.Q.setValueAtTime(1.8, t0);
+      bp.frequency.setValueAtTime(3600, t0);
+      bp.frequency.exponentialRampToValueAtTime(760, t0 + dur);
+      var nGain = ac.createGain();
+      var peak = Math.min(1, 0.17 * sfxVol);
+      nGain.gain.setValueAtTime(0.0001, t0);
+      nGain.gain.exponentialRampToValueAtTime(peak, t0 + 0.025);
+      nGain.gain.exponentialRampToValueAtTime(Math.max(0.0001, peak * 0.55), t0 + 0.18);
+      nGain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      src.connect(hp);
+      hp.connect(bp);
+      bp.connect(nGain);
+      nGain.connect(ac.destination);
+      /* 낮은 톱니파의 피치 하강 — '캬아악'의 울림 */
+      var osc = ac.createOscillator();
+      var oGain = ac.createGain();
+      var oPeak = Math.min(1, 0.055 * sfxVol);
+      oGain.gain.setValueAtTime(0.0001, t0);
+      oGain.gain.exponentialRampToValueAtTime(oPeak, t0 + 0.02);
+      oGain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur * 0.85);
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(620, t0);
+      osc.frequency.exponentialRampToValueAtTime(180, t0 + dur * 0.85);
+      osc.connect(oGain);
+      oGain.connect(ac.destination);
+      activeVoices++;
+      src.onended = function () { activeVoices = Math.max(0, activeVoices - 1); };
+      src.start(t0);
+      src.stop(t0 + dur + 0.02);
+      osc.start(t0);
+      osc.stop(t0 + dur * 0.85 + 0.02);
+    } catch (e) { /* 조용히 무시 */ }
+  }
+
   var lastSfx = {};
   var sfxCount = {};
   /* 이름마다 최소 간격 — 반복 재생으로 소리가 뭉개지지 않게 */
@@ -147,7 +207,8 @@
     hurt: 200, level: 380, warn: 1200, boss: 600, balloon: 600,
     gameover: 600, start: 300, select: 90,
     bossdown: 700, reward: 500, rewardHeart: 350,
-    feed: 160, unlock: 600, deny: 200
+    feed: 160, unlock: 600, deny: 200,
+    uiPop: 45, coin: 260, buy: 260, hiss: 420
   };
 
   function sfx(name) {
@@ -203,6 +264,22 @@
       /* 상점 — 코인 부족 (낮게 뚝 떨어지는 소리) */
       case 'deny':
         tone(220, 0.12, 'square', 0.045, 150);
+        break;
+      /* v2.3.1 타이틀 UI — 귀여운 '뽀용!' (부드럽게 부풀어 오르는 두 음) */
+      case 'uiPop':
+        tone(520, 0.07, 'sine', 0.06, 900);
+        setTimeout(function () { tone(960, 0.075, 'triangle', 0.045, 1300); }, 45);
+        break;
+      /* v2.3.1 상점 구매 성공 — 경쾌한 '짤랑!' 금속성 고음 3연타 */
+      case 'coin':
+      case 'buy':
+        tone(1318, 0.055, 'square', 0.05, 1318);
+        setTimeout(function () { tone(1760, 0.055, 'square', 0.045, 1760); }, 55);
+        setTimeout(function () { tone(2349, 0.14, 'triangle', 0.06, 2637); }, 110);
+        break;
+      /* v2.3.1 상인 이스터에그 — 고양이 '캬아악' 하악질 */
+      case 'hiss':
+        hissSound();
         break;
     }
   }
@@ -3620,30 +3697,51 @@
     }
   }
 
-  /* ═══════════ 상점 · 턱시도 고양이 상인 (v2.2) ═══════════ */
+  /* ═══════════ 상점(뒷골목) · 턱시도 고양이 상인 (v2.2, v2.3.1 대사·이스터에그) ═══════════ */
   var shopSelected = null;
+  var shopAngry = false;      /* v2.3.1: 상인 하악질(화난 표정) 상태 */
+  var shopPokeCount = 0;      /* v2.3.1: 상인 도트 연타 카운터 */
+  var lastShopRandom = -1;    /* v2.3.1: 랜덤 대사 바로 전 번호 (연속 중복 방지) */
   var SHOP_LINES = {
     enter: '이쪽일세, 이방인... 아니, 이방냥. 사업 얘기나 좀 해보는 게 어떻겠냥?',
-    select: '워리유 봐아아~잉?(무엇을 구매할 텐가?)',
+    soldout: '오호, 내 코트가 텅 비어버렸잖냥! 이제 골목길의 큰손이라옹.',
+    select: '워리유 봐아아~잉?(무엇을 구매할 테냥?)',
+    owned: '그건 이미 네 주머니에 있지 않냥? 아주 잘 고른 물건이라옹, 크흐흐.',
     bought: '히히히헿!! 고맙다옹.',
-    poor: '돈이 모자라잖냥!! 이방냥!'
+    poor: '돈이 모자라잖냥!! 이방냥!',
+    angry: '카아아악!! (하악질) 자꾸 찌르면 물건 안 판다옹!! 이방냥, 당장 손 떼라옹!!'
   };
 
+  /* v2.3.1: 상인 도트(NPC)를 누르면 랜덤으로 하는 5종 대사 */
+  var SHOP_RANDOM = [
+    '흥미로운 물건이 아주 많지... 눈으로만 보지 말고 골라 보라옹.',
+    '이 코트 안엔 없는 게 없다옹. ...물론 코인만 두둑하다면 말이냥.',
+    '골목길 소문 들었냥? 오늘 배고픈 대장이 유난히 날뛰더구만...',
+    '츄르 냄새가 진동하는구만... 이방냥, 한 건 크게 당겼나 본데?',
+    '가끔 어디서 본 듯한 코트라고? 크흐흐... 먼 스페인 어느 마을 상인 선배한테 물려받은 거라옹.'
+  ];
+
   /* 플레이 탭에서 고른 캐릭터에 맞춰 '이방냥' ↔ '이방멍'으로 바뀐다 */
-  function npcLine(kind) {
-    var t = SHOP_LINES[kind] || '';
+  function npcLocalize(t) {
     return chosenChar === 'dog' ? t.split('이방냥').join('이방멍') : t;
   }
+  function npcLine(kind) {
+    return npcLocalize(SHOP_LINES[kind] || '');
+  }
 
-  function setShopLine(kind) {
+  function setShopText(text) {
     var p = $('shopSay');
-    if (p) p.textContent = npcLine(kind);
+    if (p) p.textContent = text;
     var b = $('shopBubble');
     if (b) {
       b.classList.remove('is-pop');
       void b.offsetWidth;
       b.classList.add('is-pop');
     }
+  }
+
+  function setShopLine(kind) {
+    setShopText(npcLine(kind));
   }
 
   /* 턱시도 고양이 상인 도트 스프라이트를 상점 캔버스에 3배로 선명하게 */
@@ -3654,11 +3752,53 @@
     if (!g) return;
     g.clearRect(0, 0, c.width, c.height);
     g.imageSmoothingEnabled = false;
-    var s = SPR.npc_merchant;
+    /* v2.3.1: 화난 상태면 송곳니를 드러낸 화난 표정 스프라이트로 교체 */
+    var s = shopAngry ? (SPR.npc_merchant_angry || SPR.npc_merchant) : SPR.npc_merchant;
     if (!s) return;
     var sc = Math.max(1, Math.floor(Math.min(c.width / s.w, c.height / s.h)));
     var w = s.w * sc, h = s.h * sc;
     g.drawImage(s.canvas, 0, 0, s.w, s.h, Math.round((c.width - w) / 2), Math.round((c.height - h) / 2), w, h);
+  }
+
+  /* v2.3.1: 화난 표정·연타 카운터를 기본 상태로 되돌린다 */
+  function resetShopMerchant() {
+    shopAngry = false;
+    shopPokeCount = 0;
+    var c = $('shopNpc');
+    if (c) c.classList.remove('is-angry');
+    drawShopNpc();
+  }
+
+  function shakeShopNpc() {
+    var c = $('shopNpc');
+    if (!c) return;
+    c.classList.remove('is-angry');
+    void c.offsetWidth;
+    c.classList.add('is-angry');
+  }
+
+  /* v2.3.1: 상인 도트를 연속으로 10번 넘게(11번째 이상) 누르면 하악질 이스터에그 */
+  function pokeShopNpc() {
+    shopPokeCount++;
+    if (shopAngry || shopPokeCount > 10) {
+      shopAngry = true;
+      drawShopNpc();
+      shakeShopNpc();
+      setShopLine('angry');
+      sfx('hiss');
+      return;
+    }
+    /* 1~10번째: 5종 랜덤 대사 — 바로 전 대사는 피한다 */
+    var idx;
+    if (lastShopRandom < 0) {
+      idx = Math.floor(Math.random() * SHOP_RANDOM.length);
+    } else {
+      idx = Math.floor(Math.random() * (SHOP_RANDOM.length - 1));
+      if (idx >= lastShopRandom) idx++;
+    }
+    lastShopRandom = idx;
+    setShopText(npcLocalize(SHOP_RANDOM[idx]));
+    sfx('uiPop');
   }
 
   function paintShopIcons() {
@@ -3713,24 +3853,31 @@
     }
   }
 
-  /* 상점 탭에 들어올 때마다 선택을 비우고 입장 대사를 띄운다 */
+  /* 상점 탭에 들어올 때마다 선택·화난 상태를 비우고 입장 대사를 띄운다.
+     모든 아이템을 이미 보유했으면 완판(큰손) 대사를 띄운다. */
   function openShop() {
     shopSelected = null;
-    drawShopNpc();
+    resetShopMerchant();
     paintShopIcons();
-    setShopLine('enter');
+    var allOwned = true;
+    for (var i = 0; i < SHOP_IDS.length; i++) {
+      if (!hasShopItem(SHOP_IDS[i])) { allOwned = false; break; }
+    }
+    setShopLine(allOwned ? 'soldout' : 'enter');
     renderShop();
   }
 
   function selectShopItem(id) {
     if (!SHOP_ITEMS[id]) return;
+    resetShopMerchant();
     shopSelected = id;
-    setShopLine('select');
+    setShopLine(hasShopItem(id) ? 'owned' : 'select');
     renderShop();
-    sfx('select');
+    sfx('uiPop');
   }
 
   function buyShopItem() {
+    resetShopMerchant();
     var id = shopSelected;
     if (!id || !SHOP_ITEMS[id]) return false;
     var item = SHOP_ITEMS[id];
@@ -3749,7 +3896,7 @@
     meta.shop[id] = true;
     saveMeta();
     setShopLine('bought');
-    sfx('unlock');
+    sfx('coin');   /* v2.3.1: 구매 성공 — 경쾌한 '짤랑' */
     updateSpeedUi();
     syncMapDock(true);
     updateMetaUi();
@@ -3873,11 +4020,14 @@
       if (panel) panel.hidden = !on;
     }
     if (titleTab === 'care') {
+      resetShopMerchant();   /* v2.3.1: 다른 탭으로 이동하면 상인 화난 상태·연타 카운터 초기화 */
       drawCharPreviews();
       updateMetaUi();
     } else if (titleTab === 'shop') {
       openShop();
       updateMetaUi();
+    } else {
+      resetShopMerchant();
     }
   }
 
@@ -3889,12 +4039,12 @@
       (function (el) {
         el.addEventListener('click', function () {
           var c = el.getAttribute('data-char') || 'cat';
+          sfx('uiPop');   /* v2.3.1: 타이틀 캐릭터 카드 — 뽀용! */
           if (c === 'dog' && !meta.dogUnlocked) {
             /* 잠긴 시바견 카드를 누르면 언락을 시도한다 (100코인) */
             if (unlockDog()) {
               chosenChar = 'dog';
               saveStr(KEY.char, chosenChar);
-              sfx('select');
               drawCharPreviews();
               renderCharStats();
               updateMetaUi();
@@ -3905,7 +4055,6 @@
           for (var j = 0; j < chars.length; j++) chars[j].classList.remove('is-on');
           el.classList.add('is-on');
           saveStr(KEY.char, chosenChar);
-          sfx('select');
           drawCharPreviews();
           renderCharStats();
           updateMetaUi();
@@ -3913,11 +4062,26 @@
       })(chars[i]);
     }
 
-    /* 플레이 / 돌보기 / 상점 탭 */
+    /* 뒷골목 / 플레이 / 돌보기 탭 — v2.3.1: 뽀용! (uiPop) */
     var tabPlayBtn = $('tabPlay'), tabCareBtn = $('tabCare'), tabShopBtn = $('tabShop');
-    if (tabPlayBtn) tabPlayBtn.addEventListener('click', function () { sfx('select'); setTitleTab('play'); });
-    if (tabCareBtn) tabCareBtn.addEventListener('click', function () { sfx('select'); setTitleTab('care'); });
-    if (tabShopBtn) tabShopBtn.addEventListener('click', function () { sfx('select'); setTitleTab('shop'); });
+    if (tabPlayBtn) tabPlayBtn.addEventListener('click', function () { sfx('uiPop'); setTitleTab('play'); });
+    if (tabCareBtn) tabCareBtn.addEventListener('click', function () { sfx('uiPop'); setTitleTab('care'); });
+    if (tabShopBtn) tabShopBtn.addEventListener('click', function () { sfx('uiPop'); setTitleTab('shop'); });
+
+    /* v2.3.1: 상인 도트 클릭 — 랜덤 대사, 10번 넘게 연타하면 하악질 이스터에그 */
+    var shopNpcEl = $('shopNpc');
+    if (shopNpcEl) {
+      shopNpcEl.addEventListener('click', function (e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        pokeShopNpc();
+      });
+      shopNpcEl.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+          if (e.preventDefault) e.preventDefault();
+          pokeShopNpc();
+        }
+      });
+    }
 
     /* 상점: 아이템 카드 선택 → 구매 버튼 */
     var shopCards = document.querySelectorAll('.shop-card');
@@ -3941,6 +4105,7 @@
       (function (el) {
         el.addEventListener('click', function (e) {
           if (e && e.stopPropagation) e.stopPropagation();
+          sfx('uiPop');   /* v2.3.1: 타이틀 버튼 — 뽀용! */
           feedChar(el.getAttribute('data-feed'));
         });
       })(feedBtns[i]);
@@ -3948,17 +4113,19 @@
     var unlockCareBtn = $('dogUnlockCare');
     if (unlockCareBtn) unlockCareBtn.addEventListener('click', function (e) {
       if (e && e.stopPropagation) e.stopPropagation();
+      sfx('uiPop');
       unlockDog();
     });
 
     var startBtn = $('startBtn');
-    if (startBtn) startBtn.addEventListener('click', function () { startRun(); });
+    if (startBtn) startBtn.addEventListener('click', function () { sfx('uiPop'); startRun(); });
 
     var retry = $('retryBtn');
     if (retry) retry.addEventListener('click', function () { startRun(); });
 
     var change = $('changeBtn');
     if (change) change.addEventListener('click', function () {
+      sfx('uiPop');
       $('resultScreen').hidden = true;
       $('titleScreen').hidden = false;
       G.mode = 'title';
@@ -4374,6 +4541,18 @@
     buyShopItem: buyShopItem,
     hasShopItem: hasShopItem,
     npcLine: npcLine,
+    /* v2.3.1 뒷골목·이스터에그 검증용 */
+    getNpc: function () {
+      return {
+        angry: shopAngry,
+        pokes: shopPokeCount,
+        sprite: shopAngry ? 'npc_merchant_angry' : 'npc_merchant',
+        lastRandom: lastShopRandom,
+        randomLines: SHOP_RANDOM.slice(),
+        lines: SHOP_LINES
+      };
+    },
+    pokeShopNpc: pokeShopNpc,
     sfxState: function () { return { on: sfxOn, vol: sfxVol }; },
     setSfxVolume: setSfxVolume,
     toggleSfx: toggleSfx

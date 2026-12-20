@@ -64,14 +64,14 @@
         </div>
         <p class="tagline">무기가 아니라 <b>간식</b>을 던져요.<br>배고픈 냥멍이를 배불려 주세요!</p>
 
-        <!-- 탭: 플레이 / 돌보기 / 상점 -->
+        <!-- 탭: 뒷골목 / 플레이 / 돌보기 (기본 활성 탭은 가운데 플레이) -->
         <div class="title-tabs" role="tablist" aria-label="타이틀 메뉴">
+          <button id="tabShop" class="title-tab" type="button" role="tab" aria-selected="false" aria-controls="tabPanelShop"><canvas class="dot-ico tab-ico" data-ico="cart" width="20" height="20" aria-hidden="true"></canvas><span>뒷골목</span></button>
           <button id="tabPlay" class="title-tab is-on" type="button" role="tab" aria-selected="true" aria-controls="tabPanelPlay"><canvas class="dot-ico tab-ico" data-ico="play" width="16" height="18" aria-hidden="true"></canvas><span>플레이</span></button>
           <button id="tabCare" class="title-tab" type="button" role="tab" aria-selected="false" aria-controls="tabPanelCare"><canvas class="dot-ico tab-ico" data-ico="paw" width="20" height="18" aria-hidden="true"></canvas><span>돌보기</span></button>
-          <button id="tabShop" class="title-tab" type="button" role="tab" aria-selected="false" aria-controls="tabPanelShop"><canvas class="dot-ico tab-ico" data-ico="cart" width="20" height="20" aria-hidden="true"></canvas><span>상점</span></button>
         </div>
 
-        <!-- 탭 1: 플레이 -->
+        <!-- 탭: 플레이 (기본 활성) -->
         <div id="tabPanelPlay" class="tab-panel" role="tabpanel" aria-labelledby="tabPlay">
           <div class="char-label">누구로 달릴까요?</div>
           <div class="char-row">
@@ -136,7 +136,7 @@
           <div class="howto">이동 <b>드래그</b> · <b>WASD</b>/<b>방향키</b> &nbsp;|&nbsp; 공격은 자동!</div>
         </div>
 
-        <!-- 탭 2: 돌보기 -->
+        <!-- 탭: 돌보기 -->
         <div id="tabPanelCare" class="tab-panel" role="tabpanel" aria-labelledby="tabCare" hidden>
           <div class="care-tip">사료 1개(15코인)를 주면 포만감이 1칸 올라요.<br>포만감 1칸마다 <b>간식 파워 +5%</b> · 0칸이면 <b>간식 파워 -10%</b></div>
           <div class="care-list">
@@ -169,11 +169,11 @@
           <div class="care-foot">코인은 배부른 친구 <b>100마리마다 1개</b>,<br>배고픈 대장을 배불릴 때마다 <b>15개</b>씩 모여요!</div>
         </div>
 
-        <!-- 탭 3: 상점 -->
+        <!-- 탭: 뒷골목 (상점) -->
         <div id="tabPanelShop" class="tab-panel" role="tabpanel" aria-labelledby="tabShop" hidden>
           <div class="shop-stage">
             <div class="shop-npc-box">
-              <canvas id="shopNpc" class="shop-npc" width="96" height="120" aria-label="턱시도 고양이 상인"></canvas>
+              <canvas id="shopNpc" class="shop-npc" width="96" height="120" role="button" tabindex="0" title="눌러서 말 걸기" aria-label="턱시도 고양이 상인 (눌러서 말 걸기)"></canvas>
               <span class="shop-npc-tag">턱시도 상인</span>
             </div>
             <div id="shopBubble" class="shop-bubble" role="status" aria-live="polite">
@@ -209,7 +209,7 @@
           <div class="shop-foot">산 아이템은 바로 적용되고, 다음에 다시 와도 그대로 남아 있어요!</div>
         </div>
       </div>
-      <span class="title-version" id="titleVersion" aria-hidden="true">v2.3</span>
+      <span class="title-version" id="titleVersion" aria-hidden="true">v2.3.1</span>
     </div>
 
     <!-- ── 레벨업 ── -->
