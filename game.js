@@ -35,21 +35,21 @@
   var DPR = 1, K = 3, VW = 168, VH = 280, CSSW = 360, CSSH = 640;
   var TARGET_VW = 168;
   var PHONE_MAX_W = 520;   /* 이 폭보다 좁으면 휴대폰 세로 화면으로 본다 */
-  var UNIT_MAX_W = 420;    /* 데스크톱에서 한 화면에 보이는 월드 가로 폭의 상한 */
-  var ARENA = 420;          /* 놀이터 반경 (월드 좌표) */
+  var UNIT_MAX_W = 640;    /* 데스크톱 와이드 시야(뱀서 수준) 월드 가로 폭 상한 */
+  var ARENA = 840;         /* 놀이터 반경 (기본 크기 2배 확장: 1680×1680) */
   var ARENA_PAD = 9;
+  var WORLD_SPEED = 0.65;  /* 기본 게임 템포 35% 감속 (타이머는 실제 시간 유지) */
 
   /* 화면 크기 → 도트 배율(K).
      휴대폰은 지금까지의 비율(월드 폭 ~168)을 그대로 쓰고,
-     데스크톱·태블릿은 월드 1칸이 3 CSS px 안팎이 되게 잡아
-     캐릭터가 작아지지 않으면서 넓은 화면을 제대로 보여 준다. */
+     데스크톱·태블릿은 가로가 넓은 뱀서급 시야를 확보한다. */
   function computeScale() {
     canvas.width = Math.round(CSSW * DPR);
     canvas.height = Math.round(CSSH * DPR);
     if (CSSW < PHONE_MAX_W) {
       K = Math.max(2, Math.round(canvas.width / TARGET_VW));
     } else {
-      var kcss = clamp(Math.round(CSSH / 330), 2, 6);
+      var kcss = clamp(Math.round(CSSH / 340), 2, 5);
       if (CSSW / kcss > UNIT_MAX_W) kcss = clamp(Math.ceil(CSSW / UNIT_MAX_W), 2, 8);
       K = clamp(Math.round(kcss * DPR), 2, 16);
     }
@@ -224,6 +224,13 @@
   function bgmStop() {
     if (!bgmEl || typeof bgmEl.pause !== 'function') return;
     try { bgmEl.pause(); } catch (e) { /* 무시 */ }
+    try { bgmEl.currentTime = 0; } catch (e2) { /* 무시 */ }
+  }
+
+  function bgmRestart() {
+    if (!bgmEl) return;
+    try { bgmEl.currentTime = 0; } catch (e) { /* 무시 */ }
+    bgmPlay();
   }
 
   function toggleBgm() {
@@ -343,6 +350,46 @@
     ctx.globalAlpha = prevAlpha;
   }
 
+  /* 피격 시 하얗게 번쩍이는 도트 실루엣 캐시 */
+  var whiteCache = {};
+  function getWhiteSpr(name) {
+    if (whiteCache[name]) return whiteCache[name];
+    var s = SPR[name];
+    if (!s) return null;
+    var c = document.createElement('canvas');
+    c.width = s.w; c.height = s.h;
+    var g = c.getContext('2d');
+    if (g) {
+      g.imageSmoothingEnabled = false;
+      g.drawImage(s.canvas, 0, 0);
+      g.globalCompositeOperation = 'source-in';
+      g.fillStyle = '#ffffff';
+      g.fillRect(0, 0, s.w, s.h);
+    }
+    whiteCache[name] = { canvas: c, w: s.w, h: s.h };
+    return whiteCache[name];
+  }
+
+  function drawSprWhite(name, cx, cy, scale, flip, alpha) {
+    var s = getWhiteSpr(name);
+    if (!s) return;
+    var sc = scale || 1;
+    var w = s.w * sc, h = s.h * sc;
+    var dx = Math.round(cx - w / 2), dy = Math.round(cy - h / 2);
+    var prevAlpha = ctx.globalAlpha;
+    if (alpha !== undefined && alpha !== null) ctx.globalAlpha = alpha;
+    if (flip) {
+      ctx.save();
+      ctx.translate(dx + w, dy);
+      ctx.scale(-1, 1);
+      ctx.drawImage(s.canvas, 0, 0, s.w, s.h, 0, 0, w, h);
+      ctx.restore();
+    } else {
+      ctx.drawImage(s.canvas, 0, 0, s.w, s.h, dx, dy, w, h);
+    }
+    ctx.globalAlpha = prevAlpha;
+  }
+
   function drawSprRot(name, cx, cy, scale, rot, alpha) {
     var s = SPR[name];
     if (!s) return;
@@ -407,18 +454,20 @@
       vx: 0, vy: 0,
       hp: isDog ? 140 : 120, maxHp: isDog ? 140 : 120,
       baseHp: isDog ? 140 : 120,
-      baseSpeed: isDog ? 54 : 62,
-      baseMagnet: isDog ? 56 : 40,
-      magnet: 40,
+      baseSpeed: isDog ? 44 : 49,
+      baseMagnet: isDog ? 79 : 67,
+      baseCdMul: isDog ? 1.0 : 0.85,
+      invulnDur: isDog ? 1.25 : 1.35,
+      magnet: isDog ? 79 : 67,
       dmgMul: 1,
-      cdMul: 1,
+      cdMul: isDog ? 1.0 : 0.85,
       projBonus: 0,
       invuln: 0,
       walk: 0,
       flip: false,
       level: 1,
       xp: 0,
-      xpNeed: 5,
+      xpNeed: 13,
       weapons: isDog ? { gum: 1 } : { churu: 1 },
       passives: {},
       growth: { atk: 0, cd: 0, proj: 0, spd: 0 },
@@ -441,10 +490,10 @@
     player.maxHp = newMax;
     if (gained > 0) player.hp = Math.min(newMax, player.hp + gained);
     else player.hp = clamp(player.maxHp * ratio, 1, newMax);
-    player.dmgMul = (1 + pouch * 0.14) * (1 + grow.atk * 0.15);
-    player.magnet = (player.baseMagnet || 40) + collar * 18;
+    player.dmgMul = (1 + pouch * 0.14) * (1 + grow.atk * 0.10);
+    player.magnet = (player.baseMagnet || 54) + collar * 10;
     player.speed = player.baseSpeed * (1 + jelly * 0.10 + grow.spd * 0.10);
-    player.cdMul = Math.max(0.34, Math.pow(0.9, grow.cd));
+    player.cdMul = Math.max(0.32, (player.baseCdMul || 1) * Math.pow(0.9, grow.cd));
     player.projBonus = grow.proj;
   }
 
@@ -453,12 +502,12 @@
     churu: {
       name: '츄르 샷', spr: 'churu', max: 5,
       desc: function (lv) {
-        if (lv === 0) return '가장 가까운 냥멍이에게 츄르를 발사해요.';
-        return '츄르 데미지 ' + (1 + Math.round(lv * 0.9 * 10) / 10) + (lv >= 5 ? ' · 두 갈래 발사' : (lv >= 4 ? ' · 관통' : ''));
+        if (lv === 0) return '멀리 있는 냥멍이에게 강한 한 방 츄르 저격! 잠깐 느려져요.';
+        return '저격 데미지 ' + (Math.round((4 + lv * 1) * 10) / 10) + ' · 슬로우' + (lv >= 5 ? ' · 두 갈래' : (lv >= 4 ? ' · 관통' : ''));
       },
-      cd: function (lv) { return Math.max(0.26, 0.78 - 0.10 * (lv - 1)); },
+      cd: function (lv) { return Math.max(0.45, 0.88 - 0.08 * (lv - 1)) / WORLD_SPEED; },
       fire: function (lv) {
-        var target = nearestTarget(player.x, player.y, 220);
+        var target = nearestTarget(player.x, player.y, 260);
         if (!target) return;
         var dx = target.x - player.x, dy = target.y - player.y;
         var base = Math.atan2(dy, dx);
@@ -468,10 +517,11 @@
           bullets.push({
             kind: 'churu', spr: 'churu',
             x: player.x, y: player.y + 2,
-            vx: Math.cos(ang) * 220, vy: Math.sin(ang) * 220,
-            dmg: (1 + lv * 0.9) * player.dmgMul,
-            r: 4, life: 1.5, maxLife: 1.5,
-            pierce: lv >= 4 ? 1 : 0, hits: {}, rot: ang, spin: 0
+            vx: Math.cos(ang) * 290 * WORLD_SPEED, vy: Math.sin(ang) * 290 * WORLD_SPEED,
+            dmg: (4 + lv * 1) * player.dmgMul,
+            r: 4, life: 1.5 / WORLD_SPEED, maxLife: 1.5 / WORLD_SPEED,
+            pierce: lv >= 4 ? 1 : 0, hits: {}, rot: ang, spin: 0,
+            slowDur: 1.25, kb: 18
           });
         }
         sfx('shoot');
@@ -481,9 +531,9 @@
       name: '개껌 부메랑', spr: 'gum', max: 5,
       desc: function (lv) {
         if (lv === 0) return '개껌을 던졌다가 되받아와요. 여러 번 맞힐 수 있어요.';
-        return '개껌 데미지 ' + Math.round((1.2 + lv * 0.9) * 10) / 10 + ' · 왕복 관통';
+        return '개껌 데미지 ' + Math.round((1.875 + lv * 0.925) * 10) / 10 + ' · 왕복 관통';
       },
-      cd: function (lv) { return Math.max(0.6, 1.15 - 0.11 * (lv - 1)); },
+      cd: function (lv) { return (Math.max(0.6, 1.15 - 0.11 * (lv - 1)) / 0.75) / WORLD_SPEED; },
       fire: function (lv) {
         var target = nearestTarget(player.x, player.y, 240);
         var base = target ? Math.atan2(target.y - player.y, target.x - player.x) : (player.flip ? Math.PI : 0);
@@ -493,12 +543,13 @@
           bullets.push({
             kind: 'gum', spr: 'gum',
             x: player.x, y: player.y,
-            vx: Math.cos(ang) * 200, vy: Math.sin(ang) * 200,
-            dmg: (1.2 + lv * 0.9) * player.dmgMul,
-            r: 6, life: 3, maxLife: 3,
+            vx: Math.cos(ang) * 200 * WORLD_SPEED, vy: Math.sin(ang) * 200 * WORLD_SPEED,
+            dmg: (1.875 + lv * 0.925) * player.dmgMul,
+            r: 6, life: 3 / WORLD_SPEED, maxLife: 3 / WORLD_SPEED,
             pierce: 99, hits: {},
-            rot: 0, spin: 9,
-            boomer: true, phase: 'out', travelled: 0, range: 66 + lv * 12, ox: player.x, oy: player.y
+            rot: 0, spin: 9 * WORLD_SPEED,
+            boomer: true, phase: 'out', travelled: 0, range: 66 + lv * 12, ox: player.x, oy: player.y,
+            kb: 18
           });
         }
         sfx('shoot');
@@ -508,9 +559,9 @@
       name: '연어 쿠키 산탄', spr: 'cookie', max: 5,
       desc: function (lv) {
         if (lv === 0) return '연어 쿠키를 부채꼴로 흩뿌려요. 가까운 적에게 강해요.';
-        return (2 + lv) + '발 산탄 · 데미지 ' + Math.round((0.6 + lv * 0.26) * 10) / 10;
+        return (2 + lv) + '발 산탄 · 데미지 ' + Math.round((1.15 + lv * 0.45) * 10) / 10;
       },
-      cd: function (lv) { return Math.max(0.5, 0.95 - 0.08 * (lv - 1)); },
+      cd: function (lv) { return (Math.max(0.5, 0.95 - 0.08 * (lv - 1)) / 0.7) / WORLD_SPEED; },
       fire: function (lv) {
         var target = nearestTarget(player.x, player.y, 180);
         var base = target ? Math.atan2(target.y - player.y, target.x - player.x) : (player.flip ? Math.PI : 0);
@@ -521,10 +572,11 @@
           bullets.push({
             kind: 'cookie', spr: 'cookie',
             x: player.x, y: player.y,
-            vx: Math.cos(ang) * 175, vy: Math.sin(ang) * 175,
-            dmg: (0.6 + lv * 0.26) * player.dmgMul,
-            r: 5, life: 0.5, maxLife: 0.5,
-            pierce: 1, hits: {}, rot: rand(TAU), spin: 6
+            vx: Math.cos(ang) * 175 * WORLD_SPEED, vy: Math.sin(ang) * 175 * WORLD_SPEED,
+            dmg: (1.15 + lv * 0.45) * player.dmgMul,
+            r: 5, life: 0.5 / WORLD_SPEED, maxLife: 0.5 / WORLD_SPEED,
+            pierce: 1, hits: {}, rot: rand(TAU), spin: 6 * WORLD_SPEED,
+            kb: 24
           });
         }
         sfx('shoot');
@@ -533,13 +585,14 @@
     potato: {
       name: '고구마 말랭이 오라', spr: 'potato', max: 5,
       desc: function (lv) {
-        if (lv === 0) return '주변을 고구마 향으로 감싸 가까운 냥멍이를 배불려요.';
-        return '오라 범위 ' + Math.round(30 + lv * 6) + ' · 데미지 ' + Math.round((0.8 + lv * 0.3) * 10) / 10;
+        if (lv === 0) return '고구마 향으로 주변을 밀어내고 3초간 잔향 피해를 줘요.';
+        return '범위 ' + Math.round(30 + lv * 6) + ' · 데미지 ' + Math.round((1 + lv * 0.6) * 10) / 10 + ' · 잔향 도트(3초)';
       },
-      cd: function (lv) { return Math.max(0.55, 1.25 - 0.11 * lv); },
+      cd: function (lv) { return Math.max(0.55, 1.25 - 0.11 * lv) / WORLD_SPEED; },
       fire: function (lv) {
         var R = 30 + lv * 6 + player.projBonus * 5;
-        var dmg = (0.8 + lv * 0.3) * player.dmgMul;
+        var dmg = (1 + lv * 0.6) * player.dmgMul;
+        var kbForce = 46 + lv * 6;
         parts.push({ k: 'ring', x: player.x, y: player.y, r: 6, rMax: R, life: 0.45, maxLife: 0.45, color: '#ffcf5c' });
         parts.push({ k: 'ring', x: player.x, y: player.y, r: 3, rMax: R * 0.78, life: 0.52, maxLife: 0.52, color: '#ffb3c7' });
         for (var w = 0; w < 7; w++) {
@@ -556,9 +609,26 @@
         for (var i = 0; i < enemies.length; i++) {
           var e = enemies[i];
           if (e.state !== 'walk') continue;
-          if (dist2(e.x, e.y, player.x, player.y) < R * R) damageEnemy(e, dmg);
+          if (dist2(e.x, e.y, player.x, player.y) < R * R) {
+            var kdx = e.x - player.x, kdy = e.y - player.y;
+            var kd = Math.sqrt(kdx * kdx + kdy * kdy) || 1;
+            damageEnemy(e, dmg, (kdx / kd) * kbForce, (kdy / kd) * kbForce, 0);
+            /* 잔향 도트딜 (중첩 불가): 3초간 공격력의 30% × 2회 */
+            if (e.state === 'walk' && !(e.dotTicks > 0)) {
+              e.dotDmg = dmg * 0.30;
+              e.dotTicks = 2;
+              e.dotTimer = 1.5;
+            }
+          }
         }
-        if (boss && boss.state === 'walk' && dist2(boss.x, boss.y, player.x, player.y) < (R + boss.r) * (R + boss.r)) damageBoss(dmg);
+        if (boss && boss.state === 'walk' && dist2(boss.x, boss.y, player.x, player.y) < (R + boss.r) * (R + boss.r)) {
+          damageBoss(dmg, 0);
+          if (boss && boss.state === 'walk' && !(boss.dotTicks > 0)) {
+            boss.dotDmg = dmg * 0.30;
+            boss.dotTicks = 2;
+            boss.dotTimer = 1.5;
+          }
+        }
         sfx('nom');
       }
     },
@@ -566,9 +636,9 @@
       name: '참치캔 폭탄', spr: 'tuna', max: 5,
       desc: function (lv) {
         if (lv === 0) return '참치캔을 통통 던져 터뜨려요. 한 번에 여러 마리를 배불려요.';
-        return '폭발 범위 ' + Math.round(28 + lv * 4) + ' · 데미지 ' + Math.round((2 + lv * 1.1) * 10) / 10;
+        return '폭발 범위 ' + Math.round(28 + lv * 4) + ' · 데미지 ' + Math.round((3.5 + lv * 2.5) * 10) / 10;
       },
-      cd: function (lv) { return Math.max(1.5, 2.6 - 0.22 * lv); },
+      cd: function (lv) { return Math.max(1.5, 2.6 - 0.22 * lv) / WORLD_SPEED; },
       fire: function (lv) {
         var n = 1 + player.projBonus;
         for (var i = 0; i < n; i++) {
@@ -576,14 +646,15 @@
           var tx, ty;
           if (target) { tx = target.x + rand(-6 - i * 8, 6 + i * 8); ty = target.y + rand(-6 - i * 6, 6 + i * 6); }
           else { tx = player.x + rand(-40, 40); ty = player.y + rand(-40, 40); }
+          var tunaDur = 0.48 / WORLD_SPEED;
           bullets.push({
             kind: 'tuna', spr: 'tuna',
             x: player.x, y: player.y, sx: player.x, sy: player.y,
-            tx: tx, ty: ty, t: 0, dur: 0.48,
-            dmg: (2 + lv * 1.1) * player.dmgMul,
+            tx: tx, ty: ty, t: 0, dur: tunaDur,
+            dmg: (3.5 + lv * 2.5) * player.dmgMul,
             radius: 28 + lv * 4,
-            r: 5, life: 0.48, maxLife: 0.48,
-            pierce: 0, hits: {}, rot: 0, spin: 8, arc: true, z: 0
+            r: 5, life: tunaDur, maxLife: tunaDur,
+            pierce: 0, hits: {}, rot: 0, spin: 8 * WORLD_SPEED, arc: true, z: 0
           });
         }
         sfx('shoot');
@@ -593,19 +664,19 @@
 
   var PASSIVES = {
     pouch: {
-      name: '간식 주머니', spr: 'cookie', max: 4,
+      name: '간식 주머니', spr: 'icon_pouch', max: 4,
       desc: function (lv) { return '모든 간식 데미지 +14%, 최대 체력 +10'; }
     },
     collar: {
-      name: '자석 목줄', spr: 'heart', max: 3,
-      desc: function (lv) { return '하트를 끌어오는 범위가 넓어져요 (+18)'; }
+      name: '자석 목줄', spr: 'icon_collar', max: 3,
+      desc: function (lv) { return '하트를 끌어오는 범위가 넓어져요 (+10)'; }
     },
     jelly: {
-      name: '발바닥 젤리', spr: 'potato', max: 3,
+      name: '발바닥 젤리', spr: 'icon_jelly', max: 3,
       desc: function (lv) { return '이동 속도 +10%'; }
     },
     bowl: {
-      name: '커다란 밥그릇', spr: 'tuna', max: 3,
+      name: '커다란 밥그릇', spr: 'icon_bowl', max: 3,
       desc: function (lv) { return '최대 체력 +25 (지금 바로 회복)'; }
     }
   };
@@ -642,6 +713,10 @@
     { spr: 'boss_dog', pal: 'dog', label: '말티즈', balloon: 'balloon_dog' }
   ];
 
+  /* 25분(1500초)에 걸쳐 초반 템포는 완만하게, 후반은 점점 뜨겁게 */
+  var MAX_TEMPO_T = 1500;
+  function tempoProgress() { return clamp(G.t / MAX_TEMPO_T, 0, 1); }
+
   function spawnEnemy() {
     var kinds = [], total = 0, i;
     for (i = 0; i < MOB_KINDS.length; i++) {
@@ -663,15 +738,20 @@
     else { sx0 = player.x + VW / 2 + rand(10, 30); sy0 = player.y + rand(-VH / 2 - 10, VH / 2 + 10); }
     sx0 = clamp(sx0, -ARENA + 8, ARENA - 8);
     sy0 = clamp(sy0, -ARENA + 8, ARENA - 8);
-    var grow = 1 + G.t / 150;
+    var p = tempoProgress();
+    /* 기본 잡몹 시작 체력 5~7 랜덤, 이후 25분에 걸쳐 서서히 증가 */
+    var baseRoll = 5 + Math.random() * 2;
+    var kindScale = kind.id === 'grey' ? 1.85 : (kind.id === 'shiba' ? 1.25 : 1);
+    var hpGrow = 1 + 2.8 * p + 1.4 * p * p;
+    var spdGrow = 0.78 + 0.77 * p;
     enemies.push({
       id: uid++,
       kind: kind.id,
       spr: kind.spr,
       x: sx0,
       y: sy0,
-      spd: kind.spd * (0.9 + Math.random() * 0.22),
-      need: kind.need * grow,
+      spd: kind.spd * spdGrow * WORLD_SPEED * (0.9 + Math.random() * 0.2),
+      need: Math.round(baseRoll * kindScale * hpGrow * 10) / 10,
       fed: 0,
       dmg: kind.dmg,
       r: kind.r,
@@ -681,6 +761,10 @@
       bob: rand(TAU),
       flip: false,
       squash: 0,
+      flashT: 0,
+      slowT: 0,
+      kx: 0,
+      ky: 0,
       pose: 'loaf',
       wob: rand(TAU)
     });
@@ -690,6 +774,8 @@
     G.bossIndex++;
     var def = BOSS_KINDS[(G.bossIndex - 1) % BOSS_KINDS.length];
     var radius = 12 + G.bossIndex * 2;
+    var bp = tempoProgress();
+    var bSpdGrow = 0.78 + 0.77 * bp;
     boss = {
       id: uid++,
       spr: def.spr,
@@ -699,7 +785,7 @@
       y: clamp(player.y - VH * 0.42 - 24, -ARENA + 30, ARENA - 30),
       feed: 0,
       need: 26 + 20 * G.bossIndex,
-      spd: 22 + G.bossIndex * 3.5,
+      spd: 42 * bSpdGrow * WORLD_SPEED,
       dmg: 16,
       r: radius,
       state: 'walk',
@@ -707,6 +793,8 @@
       bob: 0,
       flip: false,
       squash: 0,
+      flashT: 0,
+      slowT: 0,
       seen: 0
     };
     G.shake = 7;
@@ -716,21 +804,64 @@
   }
 
   /* ═══════════ 데미지 / 배부름 ═══════════ */
-  function damageEnemy(e, dmg) {
+  function fmtDmg(v) {
+    if (v >= 10) return String(Math.round(v));
+    var r = Math.round(v * 10) / 10;
+    return String(r);
+  }
+
+  function pushDmgText(x, y, dmg, big) {
+    texts.push({
+      k: 'dmg',
+      x: x + rand(-4, 4),
+      y: y,
+      txt: fmtDmg(dmg),
+      life: 0.55,
+      maxLife: 0.55,
+      color: '#ff6fa5',
+      stroke: '#fff7fa',
+      size: big ? 8 : 7,
+      vy: -20
+    });
+  }
+
+  function damageEnemy(e, dmg, kx, ky, slowDur) {
     if (e.state !== 'walk') return;
     e.fed += dmg;
     e.squash = 0.16;
-    if (Math.random() < 0.4) {
-      texts.push({ x: e.x + rand(-4, 4), y: e.y - 12, txt: pick(['냠!', '냠냠', '냠', '!']), life: 0.45, maxLife: 0.45, color: '#c96a8a', size: 7, vy: -18 });
+    e.flashT = 0.11;
+    if (kx || ky) {
+      e.kx = clamp((e.kx || 0) + (kx || 0), -90, 90);
+      e.ky = clamp((e.ky || 0) + (ky || 0), -90, 90);
+    }
+    if (slowDur > 0) e.slowT = Math.max(e.slowT || 0, slowDur);
+    pushDmgText(e.x, e.y - 10, dmg, false);
+    if (Math.random() < 0.25) {
+      texts.push({ x: e.x + rand(-5, 5), y: e.y - 18, txt: pick(['냠!', '냠냠']), life: 0.42, maxLife: 0.42, color: '#c96a8a', size: 6, vy: -14 });
     }
     if (e.fed >= e.need) satisfyEnemy(e);
+  }
+
+  function dropEnemyHearts(e) {
+    if (e.dropped) return;
+    e.dropped = true;
+    var n = e.xp;
+    /* 5분 이전에는 큰 하트 보너스 0%, 이후 25분까지 완만하게 최대 25% */
+    var xpP = clamp((G.t - 300) / 1200, 0, 1);
+    for (var i = 0; i < n; i++) {
+      drops.push({
+        x: e.x + rand(-4, 4), y: e.y + rand(-3, 3),
+        vx: rand(-26, 26), vy: rand(-34, -8),
+        t: 0, big: xpP > 0 && Math.random() < xpP * 0.25, mag: false
+      });
+    }
   }
 
   function satisfyEnemy(e) {
     e.state = 'happy';
     e.st = 0;
     e.pose = Math.random() < 0.5 ? 'loaf' : 'sleep';
-    e.spr = e.spr; /* 자세 스프라이트는 그릴 때 붙임 */
+    dropEnemyHearts(e);
     sfx('nom');
   }
 
@@ -739,30 +870,35 @@
     parts.push({ k: 'poof', x: e.x, y: e.y, r: 3, rMax: 14, life: 0.4, maxLife: 0.4 });
     parts.push({ k: 'ring', x: e.x, y: e.y, r: 2, rMax: 16, life: 0.35, maxLife: 0.35, color: '#ffffff' });
     texts.push({ x: e.x, y: e.y - 14, txt: '뿅!', life: 0.6, maxLife: 0.6, color: '#ff5f8d', size: 9, vy: -16 });
-    var n = e.xp + (e.xp > 1 ? 1 : 0);
-    for (var i = 0; i < n; i++) {
-      drops.push({
-        x: e.x + rand(-4, 4), y: e.y + rand(-3, 3),
-        vx: rand(-30, 30), vy: rand(-40, -10),
-        t: 0, big: e.xp > 1, mag: false
-      });
-    }
+    if (!e.dropped) dropEnemyHearts(e);
     sfx('pop');
   }
 
-  function damageBoss(dmg) {
+  function satisfyBoss() {
+    if (!boss || boss.state !== 'walk') return;
+    boss.dotTicks = 0;
+    boss.state = 'balloon';
+    boss.st = 0;
+    if (!boss.rewardDropped) {
+      boss.rewardDropped = true;
+      dropBossReward(boss.x, boss.y);
+      sfx('bossdown');
+    }
+    sfx('balloon');
+    texts.push({ x: boss.x, y: boss.y - 30, txt: '둥실~', life: 1.6, maxLife: 1.6, color: '#ff5f8d', size: 11, vy: -12 });
+  }
+
+  function damageBoss(dmg, slowDur) {
     if (!boss || boss.state !== 'walk') return;
     boss.feed += dmg;
     boss.squash = 0.16;
-    if (Math.random() < 0.3) {
-      texts.push({ x: boss.x + rand(-10, 10), y: boss.y - 24, txt: pick(['냠!', '냠냠', '!']), life: 0.5, maxLife: 0.5, color: '#c96a8a', size: 8, vy: -18 });
+    boss.flashT = 0.10;
+    if (slowDur > 0) boss.slowT = Math.max(boss.slowT || 0, slowDur * 0.45);
+    pushDmgText(boss.x + rand(-6, 6), boss.y - 18, dmg, true);
+    if (Math.random() < 0.2) {
+      texts.push({ x: boss.x + rand(-10, 10), y: boss.y - 26, txt: pick(['냠!', '냠냠']), life: 0.48, maxLife: 0.48, color: '#c96a8a', size: 7, vy: -16 });
     }
-    if (boss.feed >= boss.need) {
-      boss.state = 'balloon';
-      boss.st = 0;
-      sfx('balloon');
-      texts.push({ x: boss.x, y: boss.y - 30, txt: '둥실~', life: 1.6, maxLife: 1.6, color: '#ff5f8d', size: 11, vy: -12 });
-    }
+    if (boss.feed >= boss.need) satisfyBoss();
   }
 
   /* ═══════════ 보스 처치 보상 ═══════════ */
@@ -812,17 +948,18 @@
           r.y += (kdy / kd) * kp * dt;
         }
         if (kd < 12) {
-          addXp(12);
+          addXp(6);
           G.fed += 1;
           parts.push({ k: 'star', x: r.x, y: r.y, life: 0.45, maxLife: 0.45 });
-          texts.push({ x: r.x, y: r.y - 14, txt: '왕 하트! +12', life: 1.1, maxLife: 1.1, color: '#e0a02c', size: 9, vy: -20 });
+          texts.push({ x: r.x, y: r.y - 14, txt: '왕 하트! +6', life: 1.1, maxLife: 1.1, color: '#e0a02c', size: 9, vy: -20 });
           sfx('rewardHeart');
           rewards.splice(i, 1);
           continue;
         }
       } else {
         var cdx = player.x - r.x, cdy = player.y - r.y;
-        if (cdx * cdx + cdy * cdy < 20 * 20 || r.t > 9) {
+        /* 자동 수령 없이 플레이어가 직접 접촉해야 열린다 */
+        if (cdx * cdx + cdy * cdy < 20 * 20) {
           openChest(r);
           rewards.splice(i, 1);
           continue;
@@ -831,12 +968,136 @@
     }
   }
 
+  /* 보스 황금 간식 상자 전용 룰렛 */
+  var chestState = { active: false, t: 0, tickT: 0, done: false, rewards: [], spinPool: [], xpBonus: 0, opened: 0 };
+
+  function rollChestPool() {
+    var pool = [], id;
+    for (id in WEAPONS) {
+      if (!WEAPONS.hasOwnProperty(id)) continue;
+      if ((player.weapons[id] || 0) < WEAPONS[id].max) pool.push({ type: 'w', id: id });
+    }
+    for (id in PASSIVES) {
+      if (!PASSIVES.hasOwnProperty(id)) continue;
+      if ((player.passives[id] || 0) < PASSIVES[id].max) pool.push({ type: 'p', id: id });
+    }
+    var availG = availableGrowthIds();
+    for (var gi = 0; gi < availG.length; gi++) pool.push({ type: 'g', id: availG[gi] });
+    if (pool.length === 0) pool.push({ type: 'heal', id: 'heal' });
+    return pool;
+  }
+
+  function itemInfo(item) {
+    if (item.type === 'w') {
+      var w = WEAPONS[item.id];
+      var wlv = player.weapons[item.id] || 0;
+      return { name: w.name + ' Lv.' + (wlv + 1), desc: w.desc(wlv + 1), spr: w.spr };
+    } else if (item.type === 'p') {
+      var p = PASSIVES[item.id];
+      var plv = player.passives[item.id] || 0;
+      return { name: p.name + ' Lv.' + (plv + 1), desc: p.desc(plv + 1), spr: p.spr };
+    } else if (item.type === 'heal') {
+      return { name: '포만감 회복', desc: '체력을 40 회복해요.', spr: 'heart' };
+    }
+    var g = GROWTH[item.id];
+    var glv = ((player.growth && player.growth[item.id]) || 0) + 1;
+    var gSuffix = g.max ? (' (' + glv + '/' + g.max + ')') : (' ×' + glv);
+    return { name: g.name + gSuffix, desc: g.desc(), spr: g.spr };
+  }
+
+  function pickChestRewards(count) {
+    var pool = [], id;
+    for (id in WEAPONS) {
+      if (!WEAPONS.hasOwnProperty(id)) continue;
+      if ((player.weapons[id] || 0) < WEAPONS[id].max) pool.push({ type: 'w', id: id });
+    }
+    for (id in PASSIVES) {
+      if (!PASSIVES.hasOwnProperty(id)) continue;
+      if ((player.passives[id] || 0) < PASSIVES[id].max) pool.push({ type: 'p', id: id });
+    }
+    for (var i = pool.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+    }
+    var out = pool.slice(0, count);
+    var availG = availableGrowthIds();
+    while (out.length < count) {
+      if (availG.length === 0) { out.push({ type: 'heal', id: 'heal' }); continue; }
+      out.push({ type: 'g', id: pick(availG) });
+    }
+    return out;
+  }
+
+  function drawChestModalIcon() {
+    var c = $('chestModalIcon');
+    if (!c || !SPR.chest) return;
+    var g = c.getContext('2d');
+    if (!g) return;
+    g.clearRect(0, 0, c.width, c.height);
+    g.imageSmoothingEnabled = false;
+    var s = SPR.chest;
+    var sc = Math.max(2, Math.floor(Math.min((c.width - 4) / s.w, (c.height - 4) / s.h)));
+    var w = s.w * sc, h = s.h * sc;
+    g.drawImage(s.canvas, 0, 0, s.w, s.h, Math.round((c.width - w) / 2), Math.round((c.height - h) / 2), w, h);
+  }
+
+  function renderChestItems(list, isWin) {
+    var el = $('chestList');
+    if (!el) return;
+    el.innerHTML = '';
+    for (var i = 0; i < list.length; i++) {
+      var info = itemInfo(list[i]);
+      var row = document.createElement('div');
+      row.className = 'chest-item ' + (isWin ? 'is-win' : 'is-spin');
+      var cv = document.createElement('canvas');
+      cv.width = 28; cv.height = 28;
+      var g = cv.getContext('2d');
+      var s = SPR[info.spr];
+      if (g && s) {
+        g.imageSmoothingEnabled = false;
+        var sc = Math.max(2, Math.floor(24 / Math.max(s.w, s.h)));
+        var w = s.w * sc, h = s.h * sc;
+        g.drawImage(s.canvas, 0, 0, s.w, s.h, Math.round((28 - w) / 2), Math.round((28 - h) / 2), w, h);
+      }
+      var body = document.createElement('div');
+      body.className = 'chest-item-body';
+      var nm = document.createElement('div');
+      nm.className = 'chest-item-name';
+      nm.textContent = info.name;
+      var ds = document.createElement('div');
+      ds.className = 'chest-item-desc';
+      ds.textContent = info.desc;
+      body.appendChild(nm);
+      body.appendChild(ds);
+      row.appendChild(cv);
+      row.appendChild(body);
+      el.appendChild(row);
+    }
+  }
+
+  /* 시간대별 황금 상자 보너스 개수 확률
+     - 0~5분: 1개 80% / 2개 15% / 3개 5%
+     - 5~10분: 1개 55% / 2개 35% / 3개 10%
+     - 10분 이후: 1개 50% / 2개 35% / 3개 15% */
+  function rollChestBonusCount(t) {
+    var r = Math.random();
+    if (t < 300) {
+      if (r < 0.80) return 1;
+      if (r < 0.95) return 2;
+      return 3;
+    } else if (t < 600) {
+      if (r < 0.55) return 1;
+      if (r < 0.90) return 2;
+      return 3;
+    }
+    if (r < 0.50) return 1;
+    if (r < 0.85) return 2;
+    return 3;
+  }
+
   function openChest(r) {
-    var n = 0;
-    for (var i = 0; i < drops.length; i++) { drops[i].mag = true; drops[i].fast = true; n++; }
-    player.hp = Math.min(player.maxHp, player.hp + 35);
+    player.hp = Math.min(player.maxHp, player.hp + 20);
     G.fed += 3;
-    addXp(15);
     parts.push({ k: 'ring', x: r.x, y: r.y, r: 4, rMax: 36, life: 0.45, maxLife: 0.45, color: '#ffcf5c' });
     parts.push({ k: 'poof', x: r.x, y: r.y, r: 4, rMax: 24, life: 0.4, maxLife: 0.4 });
     for (var j = 0; j < 14; j++) {
@@ -851,10 +1112,84 @@
     for (var k = 0; k < 10; k++) {
       parts.push({ k: 'heart', x: r.x + rand(-10, 10), y: r.y + rand(-8, 6), vx: rand(-20, 20), vy: rand(-46, -14), life: 1.3, maxLife: 1.3 });
     }
-    texts.push({ x: r.x, y: r.y - 18, txt: n > 0 ? '황금 간식 상자! 하트 ' + n + '개 싹쓸이' : '황금 간식 상자!', life: 1.7, maxLife: 1.7, color: '#e0a02c', size: 9, vy: -14 });
-    texts.push({ x: player.x, y: player.y - 24, txt: '체력 +35', life: 1.2, maxLife: 1.2, color: '#4fbe93', size: 8, vy: -16 });
+    texts.push({ x: r.x, y: r.y - 18, txt: '황금 간식 상자!', life: 1.7, maxLife: 1.7, color: '#e0a02c', size: 9, vy: -14 });
+    texts.push({ x: player.x, y: player.y - 24, txt: '체력 +20', life: 1.2, maxLife: 1.2, color: '#4fbe93', size: 8, vy: -16 });
     G.shake = 4;
     sfx('reward');
+
+    /* 상자 전용 다중 강화 룰렛! */
+    chestState.opened++;
+    var count = rollChestBonusCount(G.t);
+    chestState.active = true;
+    chestState.t = 0;
+    chestState.tickT = 0;
+    chestState.done = false;
+    chestState.rewards = pickChestRewards(count);
+    chestState.spinPool = rollChestPool();
+    chestState.xpBonus = 0;
+    G.mode = 'chest';
+    clearInput();
+    drawChestModalIcon();
+    if ($('chestSub')) $('chestSub').textContent = '보너스 간식 ' + count + '개 추첨 중...';
+    if ($('chestBtn')) $('chestBtn').textContent = '바로 열기 ▶';
+    renderChestItems(chestState.rewards, false);
+    if ($('chestScreen')) $('chestScreen').hidden = false;
+    syncHud(true);
+  }
+
+  function finishChestRoulette() {
+    if (!chestState.active || chestState.done) return;
+    chestState.done = true;
+    renderChestItems(chestState.rewards, true);
+    /* 확정 보상 즉시 반영 */
+    for (var i = 0; i < chestState.rewards.length; i++) {
+      var it = chestState.rewards[i];
+      if (it.type === 'w') {
+        player.weapons[it.id] = (player.weapons[it.id] || 0) + 1;
+        player.fireT[it.id] = 0.15;
+      } else if (it.type === 'p') {
+        player.passives[it.id] = (player.passives[it.id] || 0) + 1;
+        recomputePassives();
+      } else if (it.type === 'g') {
+        applyGrowth(it.id);
+      } else if (it.type === 'heal') {
+        player.hp = Math.min(player.maxHp, player.hp + 40);
+      }
+    }
+    if ($('chestSub')) $('chestSub').textContent = '체력 +20 · 보너스 ' + chestState.rewards.length + '종 획득!';
+    if ($('chestBtn')) $('chestBtn').textContent = '받기 ▶';
+    sfx('bossdown');
+    syncHud(true);
+  }
+
+  function closeChestModal() {
+    if (!chestState.active) return;
+    if (!chestState.done) { finishChestRoulette(); return; }
+    chestState.active = false;
+    if ($('chestScreen')) $('chestScreen').hidden = true;
+    G.mode = 'playing';
+    clearInput();
+    var xp = chestState.xpBonus || 0;
+    chestState.xpBonus = 0;
+    if (xp > 0) addXp(xp);
+    syncHud(true);
+  }
+
+  function updateChest(dt) {
+    if (!chestState.active || chestState.done) return;
+    chestState.t += dt;
+    chestState.tickT -= dt;
+    if (chestState.t >= 1.1) {
+      finishChestRoulette();
+      return;
+    }
+    if (chestState.tickT <= 0) {
+      chestState.tickT = 0.08 + chestState.t * 0.09;
+      var fake = [];
+      for (var i = 0; i < chestState.rewards.length; i++) fake.push(pick(chestState.spinPool));
+      renderChestItems(fake, false);
+      sfx('select');
+    }
   }
 
   function drawRewards() {
@@ -905,17 +1240,29 @@
   /* 레벨이 오를수록 다음 레벨업까지 필요한 경험이 가파르게 늘어난다 */
   function xpNeedFor(level) {
     var n = Math.max(0, level - 1);
-    return Math.round(5 + 1.8 * n + 0.42 * n * n);
+    var base = Math.round(10 + 4.5 * n + 0.55 * n * n);
+    return level <= 15 ? Math.round(base * 1.3) : base;
   }
 
-  /* 모든 무기·패시브가 만렙이 된 뒤에도 계속 나오는 무한 성장 카드 */
+  /* 성장 카드 (공격력 5회 · 쿨감 3회 · 투사체 2회 · 이속 5회 상한, 이후 포만감 회복) */
   var GROWTH = {
-    atk: { name: '간식 파워', spr: 'crown', desc: function () { return '모든 간식 공격력 +15% · 몇 번이든 중첩돼요'; } },
-    cd: { name: '빠른 손놀림', spr: 'churu', desc: function () { return '간식을 던지는 간격 -10% · 몇 번이든 중첩돼요'; } },
-    proj: { name: '하나 더!', spr: 'cookie', desc: function () { return '던지는 간식이 1개 더! · 몇 번이든 중첩돼요'; } },
-    spd: { name: '가벼운 발', spr: 'potato', desc: function () { return '이동 속도 +10% · 몇 번이든 중첩돼요'; } }
+    atk: { name: '간식 파워', spr: 'crown', max: 5, desc: function () { return '모든 간식 공격력 +10% (최대 5회)'; } },
+    cd: { name: '빠른 손놀림', spr: 'churu', max: 3, desc: function () { return '간식을 던지는 간격 -10% (최대 3회)'; } },
+    proj: { name: '하나 더!', spr: 'cookie', max: 2, desc: function () { return '던지는 간식이 1개 더! (최대 2회)'; } },
+    spd: { name: '가벼운 발', spr: 'potato', max: 5, desc: function () { return '이동 속도 +10% (최대 5회)'; } }
   };
   var GROWTH_IDS = ['atk', 'cd', 'proj', 'spd'];
+
+  function availableGrowthIds() {
+    var out = [];
+    for (var i = 0; i < GROWTH_IDS.length; i++) {
+      var id = GROWTH_IDS[i];
+      var def = GROWTH[id];
+      var cur = (player && player.growth && player.growth[id]) || 0;
+      if (!def.max || cur < def.max) out.push(id);
+    }
+    return out;
+  }
 
   function levelUp() {
     player.xp -= player.xpNeed;
@@ -928,6 +1275,8 @@
     showCards();
   }
 
+  var lvLockUntil = 0;
+
   function showCards() {
     var cards = buildCards();
     var row = $('cardRow');
@@ -936,6 +1285,12 @@
     for (var i = 0; i < cards.length; i++) {
       row.appendChild(makeCardEl(cards[i], i));
     }
+    lvLockUntil = nowMs() + 340;
+    row.classList.add('is-locked');
+    setTimeout(function () {
+      var r2 = $('cardRow');
+      if (r2) r2.classList.remove('is-locked');
+    }, 340);
     $('levelupScreen').hidden = false;
     $('hud').hidden = false;
   }
@@ -958,19 +1313,21 @@
       var tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
     }
     var out = pool.slice(0, 3);
-    /* 중반부터는 무한 성장 카드가 가끔 섯여 나와요 */
-    if (out.length === 3 && player.level >= 6 && Math.random() < 0.3) {
-      out[2] = { type: 'g', id: pick(GROWTH_IDS) };
+    /* 중반부터는 성장 카드가 가끔 섞여 나와요 */
+    var availG = availableGrowthIds();
+    if (out.length === 3 && player.level >= 6 && availG.length > 0 && Math.random() < 0.3) {
+      out[2] = { type: 'g', id: pick(availG) };
     }
-    /* 무기·패시브가 거의 다 만렙이면 무한 성장 카드로 채운다 */
+    /* 무기·패시브가 거의 다 만렙이면 남은 성장 카드로 채운다 */
     if (out.length < 3) {
-      var bag = GROWTH_IDS.slice();
+      var bag = availG.slice();
       for (var m = bag.length - 1; m > 0; m--) {
         var q = Math.floor(Math.random() * (m + 1));
         var t2 = bag[m]; bag[m] = bag[q]; bag[q] = t2;
       }
       var gi = 0;
       while (out.length < 3) {
+        if (bag.length === 0) { out.push({ type: 'heal', id: 'heal' }); continue; }
         out.push({ type: 'g', id: bag[gi % bag.length] });
         gi++;
       }
@@ -982,7 +1339,7 @@
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'card';
-    var name = '', desc = '', spr = 'churu', lvNow = 0, lvMax = 0, isNew = false, growNow = 0;
+    var name = '', desc = '', spr = 'churu', lvNow = 0, lvMax = 0, isNew = false, growNow = 0, growMax = 0;
 
     if (card.type === 'w') {
       var w = WEAPONS[card.id];
@@ -996,6 +1353,7 @@
       var gd = GROWTH[card.id];
       name = gd.name; desc = gd.desc(); spr = gd.spr;
       growNow = ((player.growth && player.growth[card.id]) || 0) + 1;
+      growMax = gd.max || 0;
     } else if (card.type === 'heal') {
       name = '포만감 회복'; desc = '체력을 40 회복해요.'; spr = 'heart'; lvNow = 0; lvMax = 0;
     } else {
@@ -1036,7 +1394,7 @@
     if (growNow > 0) {
       var gtag = document.createElement('span');
       gtag.className = 'card-lv';
-      gtag.textContent = '×' + growNow;
+      gtag.textContent = growMax > 0 ? ('×' + growNow + '/' + growMax) : ('×' + growNow);
       head.appendChild(gtag);
     }
     var d = document.createElement('div');
@@ -1066,6 +1424,7 @@
 
   function chooseCard(card) {
     if (G.mode !== 'levelup') return;
+    if (nowMs() < lvLockUntil) return;
     sfx('select');
     if (card.type === 'w') {
       player.weapons[card.id] = (player.weapons[card.id] || 0) + 1;
@@ -1090,12 +1449,15 @@
 
   function applyGrowth(id) {
     if (!player.growth) player.growth = { atk: 0, cd: 0, proj: 0, spd: 0 };
-    player.growth[id] = (player.growth[id] || 0) + 1;
+    var def = GROWTH[id];
+    var next = (player.growth[id] || 0) + 1;
+    player.growth[id] = (def && def.max) ? Math.min(def.max, next) : next;
     recomputePassives();
   }
 
   function chooseCardIndex(i) {
     if (G.mode !== 'levelup') return false;
+    if (nowMs() < lvLockUntil) return false;
     var cards = document.querySelectorAll('#cardRow .card');
     if (!cards || !cards[i]) return false;
     cards[i].click();
@@ -1106,12 +1468,13 @@
   function hurtPlayer(dmg) {
     if (G.mode !== 'playing' || !player) return;
     if (player.invuln > 0) return;
-    player.hp -= dmg;
-    player.invuln = 1.25;
+    var taken = Math.round(dmg * (2.0 + 0.5 * tempoProgress()));
+    player.hp -= taken;
+    player.invuln = player.invulnDur || 1.25;
     player.squash = 0.25;
     G.shake = 6;
     dropSnacks(player.x, player.y + 4, 16);
-    texts.push({ x: player.x, y: player.y - 16, txt: '아얏!', life: 0.7, maxLife: 0.7, color: '#ff5f8d', size: 9, vy: -16 });
+    texts.push({ x: player.x, y: player.y - 16, txt: '아얏! -' + taken, life: 0.7, maxLife: 0.7, color: '#ff5f8d', size: 9, vy: -16 });
     sfx('hurt');
     if (player.hp <= 0) {
       player.hp = 0;
@@ -1156,12 +1519,15 @@
     G.frame = 0;
     G.bossWarnT = 0;
     G.bossIndex = 0;
-    G.nextBossAt = 35;
-    G.spawnT = 0.6;
+    G.nextBossAt = 60;
+    G.spawnT = 0.32;
     G.camX = player.x;
     G.camY = player.y;
     G.moved = false;
     over = { t: 0, phase: 0, spawned: false, inflate: 0, done: false, name: '' };
+    chestState = { active: false, t: 0, tickT: 0, done: false, rewards: [], spinPool: [], xpBonus: 0, opened: 0 };
+    lvLockUntil = 0;
+    hudCache = { hp: -1, maxHp: -1, lv: -1, fed: -1, xp: -1, t: -1, inv: '' };
     recomputePassives();
     player.hp = player.maxHp;
     player.fireT = {};
@@ -1169,6 +1535,7 @@
     $('bossBarWrap').hidden = true;
     $('bossWarn').hidden = true;
     $('skipBtn').hidden = true;
+    if ($('chestScreen')) $('chestScreen').hidden = true;
   }
 
   function startRun() {
@@ -1179,12 +1546,13 @@
     $('resultScreen').hidden = true;
     $('levelupScreen').hidden = true;
     $('pauseScreen').hidden = true;
+    if ($('chestScreen')) $('chestScreen').hidden = true;
     $('hud').hidden = false;
     $('hint').hidden = false;
     G.hintT = 4;
     syncHud(true);
     ensureAudio();
-    bgmPlay();
+    bgmRestart();
     sfx('start');
   }
 
@@ -1201,6 +1569,9 @@
     $('bossBarWrap').hidden = true;
     $('bossWarn').hidden = true;
     $('hint').hidden = true;
+    if ($('chestScreen')) $('chestScreen').hidden = true;
+    chestState.active = false;
+    syncHud(true);
     dropSnacks(player.x, player.y + 4, 26);
     G.shake = 5;
     $('skipBtn').hidden = false;
@@ -1283,7 +1654,7 @@
 
   /* ═══════════ HUD ═══════════ */
   var heartCanvases = [];
-  var hudCache = { hp: -1, lv: -1, fed: -1, xp: -1, t: -1 };
+  var hudCache = { hp: -1, maxHp: -1, lv: -1, fed: -1, xp: -1, t: -1, inv: '' };
 
   function buildHearts() {
     var wrap = $('hearts');
@@ -1313,12 +1684,71 @@
     }
   }
 
+  function makeInvSlot(sprName, lv, maxLv, isPassive) {
+    var slot = document.createElement('div');
+    slot.className = 'inv-slot' + (isPassive ? ' is-passive' : '') + (lv >= maxLv ? ' is-max' : '');
+    var cv = document.createElement('canvas');
+    cv.width = 22; cv.height = 22;
+    var g = cv.getContext('2d');
+    var s = SPR[sprName];
+    if (g && s) {
+      g.imageSmoothingEnabled = false;
+      var sc = Math.max(1, Math.floor(20 / Math.max(s.w, s.h)));
+      var w = s.w * sc, h = s.h * sc;
+      g.drawImage(s.canvas, 0, 0, s.w, s.h, Math.round((22 - w) / 2), Math.round((22 - h) / 2), w, h);
+    }
+    var badge = document.createElement('span');
+    badge.className = 'inv-lv';
+    badge.textContent = lv >= maxLv ? 'M' : String(lv);
+    slot.appendChild(cv);
+    slot.appendChild(badge);
+    return slot;
+  }
+
+  function renderInvBar() {
+    var wEl = $('invWeapons'), pEl = $('invPassives');
+    if (!wEl || !pEl || !player) return;
+    wEl.innerHTML = '';
+    pEl.innerHTML = '';
+    var wid, pid;
+    for (wid in WEAPONS) {
+      if (!WEAPONS.hasOwnProperty(wid)) continue;
+      var wlv = player.weapons[wid] || 0;
+      if (wlv > 0) wEl.appendChild(makeInvSlot(WEAPONS[wid].spr, wlv, WEAPONS[wid].max, false));
+    }
+    for (pid in PASSIVES) {
+      if (!PASSIVES.hasOwnProperty(pid)) continue;
+      var plv = player.passives[pid] || 0;
+      if (plv > 0) pEl.appendChild(makeInvSlot(PASSIVES[pid].spr, plv, PASSIVES[pid].max, true));
+    }
+  }
+
+  function invCacheKey() {
+    if (!player) return '';
+    var partsKey = [], k;
+    for (k in WEAPONS) {
+      if (WEAPONS.hasOwnProperty(k) && player.weapons[k]) partsKey.push('w' + k + player.weapons[k]);
+    }
+    for (k in PASSIVES) {
+      if (PASSIVES.hasOwnProperty(k) && player.passives[k]) partsKey.push('p' + k + player.passives[k]);
+    }
+    return partsKey.join(',');
+  }
+
   function syncHud(force) {
     if (!player) return;
     var hpKey = Math.round(player.hp);
-    if (force || hpKey !== hudCache.hp) {
+    var maxKey = Math.round(player.maxHp);
+    if (force || hpKey !== hudCache.hp || maxKey !== hudCache.maxHp) {
       hudCache.hp = hpKey;
+      hudCache.maxHp = maxKey;
       drawHearts();
+      if ($('hpNum')) $('hpNum').textContent = hpKey + '/' + maxKey;
+    }
+    var ik = invCacheKey();
+    if (force || ik !== hudCache.inv) {
+      hudCache.inv = ik;
+      renderInvBar();
     }
     if (force || player.level !== hudCache.lv) {
       hudCache.lv = player.level;
@@ -1385,6 +1815,13 @@
         chooseCardIndex(idx);
         return;
       }
+    }
+    if (G.mode === 'chest') {
+      if (k === ' ' || k === 'Spacebar' || k === 'Enter' || k === '1' || code === 'Digit1' || code === 'Numpad1') {
+        if (e.preventDefault) e.preventDefault();
+        closeChestModal();
+      }
+      return;
     }
     if (k === ' ' || k === 'Spacebar') {
       e.preventDefault();
@@ -1521,12 +1958,9 @@
     if (player.invuln > 0) player.invuln -= dt;
     if (player.squash > 0) player.squash -= dt;
 
-    /* 카메라 */
-    var leadX = player.vx * 0.12, leadY = player.vy * 0.12;
-    G.camX += (player.x + leadX - G.camX) * Math.min(1, dt * 8);
-    G.camY += (player.y + leadY - G.camY) * Math.min(1, dt * 8);
-    G.camX = clampCam(G.camX, VW);
-    G.camY = clampCam(G.camY, VH);
+    /* 카메라 — 플레이어에 딱 고정해 느린 이동 시 도트 떨림/깨짐 방지 */
+    G.camX = clampCam(player.x, VW);
+    G.camY = clampCam(player.y, VH);
     if (G.shake > 0) G.shake = Math.max(0, G.shake - dt * 26);
 
     /* 무기 발사 */
@@ -1542,14 +1976,16 @@
       }
     }
 
-    /* 적 스폰 */
+    /* 적 스폰 (25분에 걸쳐 점점 뜨겁게, 기존 대비 +40%) */
     G.spawnT -= dt;
     if (G.spawnT <= 0) {
-      var interval = clamp(0.60 - G.t * 0.0042, 0.15, 0.60);
+      var spP = tempoProgress();
+      var interval = clamp(0.45 - 0.35 * Math.pow(spP, 0.72), 0.10, 0.45);
       G.spawnT = interval * rand(0.75, 1.25);
-      var burst = G.t > 45 ? (Math.random() < 0.45 ? 2 : 1) : 1;
+      var burst = 1 + (Math.random() < spP * 0.9 ? 1 : 0) + (G.t > 300 && Math.random() < (spP - 0.2) * 0.8 ? 1 : 0);
       for (var b2 = 0; b2 < burst; b2++) spawnEnemy();
-      if (enemies.length > 120) enemies.splice(0, enemies.length - 120);
+      var maxMobs = Math.round(130 + 110 * spP);
+      if (enemies.length > maxMobs) enemies.splice(0, enemies.length - maxMobs);
     }
 
     /* 보스 예고 */
@@ -1562,7 +1998,7 @@
       G.bossWarnT -= dt;
       if (G.bossWarnT <= 0) {
         $('bossWarn').hidden = true;
-        G.nextBossAt = G.t + 50;
+        G.nextBossAt = G.t + 60;
         spawnBoss();
       }
     }
@@ -1572,13 +2008,47 @@
       var e = enemies[i];
       e.bob += dt * 5;
       if (e.squash > 0) e.squash -= dt;
+      if (e.flashT > 0) e.flashT -= dt;
+      if (e.slowT > 0) e.slowT -= dt;
+      if (e.kx || e.ky) {
+        e.x = clamp(e.x + (e.kx || 0) * dt, -ARENA + 6, ARENA - 6);
+        e.y = clamp(e.y + (e.ky || 0) * dt, -ARENA + 6, ARENA - 6);
+        var kbDecay = Math.max(0, 1 - dt * 10);
+        e.kx = (e.kx || 0) * kbDecay;
+        e.ky = (e.ky || 0) * kbDecay;
+        if (Math.abs(e.kx) < 0.5) e.kx = 0;
+        if (Math.abs(e.ky) < 0.5) e.ky = 0;
+      }
       if (e.state === 'walk') {
+        /* 고구마 잔향 도트딜 틱 처리 (중첩 불가) */
+        if (e.dotTicks > 0) {
+          e.dotTimer -= dt;
+          if (e.dotTimer <= 0) {
+            e.dotTicks--;
+            e.dotTimer = 1.5;
+            var ddmg = e.dotDmg || 0.5;
+            e.fed += ddmg;
+            e.flashT = 0.06;
+            texts.push({
+              k: 'dmg', x: e.x + rand(-4, 4), y: e.y - 12,
+              txt: fmtDmg(ddmg), life: 0.45, maxLife: 0.45,
+              color: '#f2a93c', stroke: '#fff9eb', size: 6, vy: -16
+            });
+            if (e.fed >= e.need) {
+              e.dotTicks = 0;
+              satisfyEnemy(e);
+              continue;
+            }
+          }
+        }
         var dx = player.x - e.x, dy = player.y - e.y;
         var d = Math.sqrt(dx * dx + dy * dy) || 1;
-        var wob = Math.sin(e.bob + e.wob) * 0.35;
+        /* 좌우 흔들림(wob)을 줄여 이동 시 픽셀 계단 떨림/지글거림 최소화 */
+        var wob = Math.sin(e.bob + e.wob) * 0.08;
         var nx = dx / d, ny = dy / d;
-        e.x += (nx - ny * wob) * e.spd * dt;
-        e.y += (ny + nx * wob) * e.spd * dt;
+        var spdMul = e.slowT > 0 ? 0.62 : 1;
+        e.x += (nx - ny * wob) * e.spd * spdMul * dt;
+        e.y += (ny + nx * wob) * e.spd * spdMul * dt;
         e.flip = dx < 0;
         if (d < e.r + 7) {
           hurtPlayer(e.dmg);
@@ -1614,14 +2084,38 @@
     if (boss) {
       boss.bob += dt * 4;
       if (boss.squash > 0) boss.squash -= dt;
+      if (boss.flashT > 0) boss.flashT -= dt;
+      if (boss.slowT > 0) boss.slowT -= dt;
       if (boss.state === 'walk') {
-        var bdx = player.x - boss.x, bdy = player.y - boss.y;
-        var bd = Math.sqrt(bdx * bdx + bdy * bdy) || 1;
-        boss.x = clamp(boss.x + (bdx / bd) * boss.spd * dt, -ARENA + 14, ARENA - 14);
-        boss.y = clamp(boss.y + (bdy / bd) * boss.spd * dt, -ARENA + 14, ARENA - 14);
-        boss.flip = bdx < 0;
-        if (bd < boss.r + 7) hurtPlayer(boss.dmg);
-        if (boss.x > player.x - VW && boss.x < player.x + VW && boss.y > player.y - VH && boss.y < player.y + VH) boss.seen = Math.min(1, boss.seen + dt);
+        if (boss.dotTicks > 0) {
+          boss.dotTimer -= dt;
+          if (boss.dotTimer <= 0) {
+            boss.dotTicks--;
+            boss.dotTimer = 1.5;
+            var bddmg = boss.dotDmg || 0.5;
+            boss.feed += bddmg;
+            boss.flashT = 0.06;
+            texts.push({
+              k: 'dmg', x: boss.x + rand(-8, 8), y: boss.y - 20,
+              txt: fmtDmg(bddmg), life: 0.48, maxLife: 0.48,
+              color: '#f2a93c', stroke: '#fff9eb', size: 7, vy: -16
+            });
+            if (boss.feed >= boss.need) satisfyBoss();
+          }
+        }
+        if (boss.state === 'walk') {
+          var bdx = player.x - boss.x, bdy = player.y - boss.y;
+          var bd = Math.sqrt(bdx * bdx + bdy * bdy) || 1;
+          var bSpdMul = boss.slowT > 0 ? 0.78 : 1;
+          boss.x = clamp(boss.x + (bdx / bd) * boss.spd * bSpdMul * dt, -ARENA + 14, ARENA - 14);
+          boss.y = clamp(boss.y + (bdy / bd) * boss.spd * bSpdMul * dt, -ARENA + 14, ARENA - 14);
+          boss.flip = bdx < 0;
+          if (bd < boss.r + 7) {
+            hurtPlayer(boss.dmg);
+            if (G.mode !== 'playing' || !boss) return;
+          }
+          if (boss.x > player.x - VW && boss.x < player.x + VW && boss.y > player.y - VH && boss.y < player.y + VH) boss.seen = Math.min(1, boss.seen + dt);
+        }
       } else if (boss.state === 'balloon') {
         boss.st += dt;
         if (boss.st > 0.9) { boss.state = 'float'; boss.st = 0; }
@@ -1637,11 +2131,14 @@
             parts.push({ k: 'heart', x: boss.x + rand(-18, 18), y: boss.y + rand(-14, 14), vx: rand(-30, 30), vy: rand(-50, -10), life: 1.4, maxLife: 1.4 });
           }
           parts.push({ k: 'poof', x: boss.x, y: boss.y, r: 4, rMax: 30, life: 0.5, maxLife: 0.5 });
-          dropBossReward(boss.x, boss.y);
+          if (!boss.rewardDropped) {
+            boss.rewardDropped = true;
+            dropBossReward(boss.x, boss.y);
+            sfx('bossdown');
+          }
           G.fed += 5;
           G.shake = 5;
           sfx('balloon');
-          sfx('bossdown');
           boss = null;
           $('bossBarWrap').hidden = true;
         }
@@ -1673,8 +2170,8 @@
         if (b.phase === 'back') {
           var ddx = player.x - b.x, ddy = player.y - b.y;
           var dd = Math.sqrt(ddx * ddx + ddy * ddy) || 1;
-          b.vx = (ddx / dd) * 235;
-          b.vy = (ddy / dd) * 235;
+          b.vx = (ddx / dd) * 235 * WORLD_SPEED;
+          b.vy = (ddy / dd) * 235 * WORLD_SPEED;
           if (dd < 9) { b.dead = true; continue; }
         }
       }
@@ -1688,7 +2185,9 @@
         if (en.state !== 'walk' || b.hits[en.id]) continue;
         var rr = b.r + en.r;
         if (dist2(b.x, b.y, en.x, en.y) < rr * rr) {
-          damageEnemy(en, b.dmg);
+          var bspd = Math.sqrt(b.vx * b.vx + b.vy * b.vy) || 1;
+          var kbAmt = b.kb || 0;
+          damageEnemy(en, b.dmg, (b.vx / bspd) * kbAmt, (b.vy / bspd) * kbAmt, b.slowDur || 0);
           b.hits[en.id] = true;
           if (b.pierce <= 0) { b.dead = true; break; }
           b.pierce--;
@@ -1699,7 +2198,7 @@
       if (boss && boss.state === 'walk' && !b.hits.boss) {
         var rr2 = b.r + boss.r;
         if (dist2(b.x, b.y, boss.x, boss.y) < rr2 * rr2) {
-          damageBoss(b.dmg);
+          damageBoss(b.dmg, b.slowDur || 0);
           b.hits.boss = true;
           if (b.pierce <= 0) b.dead = true;
           else b.pierce--;
@@ -1721,32 +2220,27 @@
       var inRange = dp.mag || md < player.magnet;
       if (inRange) {
         dp.mag = true;
-        /* 방향으로만 속도를 잡아 관성으로 맴돌지 않게 한다 */
-        var sp = (dp.fast ? 520 : 300) + (1 - clamp(md / 110, 0, 1)) * 150;
-        var ka = Math.min(1, dt * 30);
+        /* 방향으로만 속도를 잡아 관성으로 맴돌지 않게 한다 (추적 속도 추가 -30%) */
+        var sp = ((dp.fast ? 520 : 300) + (1 - clamp(md / 110, 0, 1)) * 150) * 0.49;
+        var ka = Math.min(1, dt * 15);
         dp.vx += ((mdx / md) * sp - dp.vx) * ka;
         dp.vy += ((mdy / md) * sp - dp.vy) * ka;
-      } else if (dp.t > 0.45) {
-        /* 자석 범위 밖에서도 아주 느리게 플레이어 쪽으로 흘러간다 */
-        var sp2 = Math.min(105, 24 + md * 1.1);
-        var k2 = Math.min(1, dt * 8);
-        dp.vx += ((mdx / md) * sp2 - dp.vx) * k2;
-        dp.vy += ((mdy / md) * sp2 - dp.vy) * k2;
       } else {
-        dp.vx *= 0.90;
-        dp.vy *= 0.90;
+        /* 자석 범위 밖의 하트는 바닥에 그대로 머문다 — 직접 가서 줍는 재미 */
+        dp.vx *= 0.88;
+        dp.vy *= 0.88;
       }
       dp.x += dp.vx * dt;
       dp.y += dp.vy * dt;
       /* 흡수 판정: 가까워졌거나 이번 프레임에 플레이어를 지나쳤으면 바로 먹는다 */
       var ndx = player.x - dp.x, ndy = player.y - dp.y;
       var nd = Math.sqrt(ndx * ndx + ndy * ndy);
-      if (nd < 10 || (inRange && md < 20 && nd >= md)) {
+      if (nd < 10 || (inRange && md < 16 && nd >= md)) {
         collectDrop(dp);
         drops.splice(di, 1);
         continue;
       }
-      if (dp.t > 45) drops.splice(di, 1);
+      if (dp.t > 90) drops.splice(di, 1);
     }
 
     /* 보스 보상 아이템 */
@@ -1802,9 +2296,13 @@
     for (var i = 0; i < enemies.length; i++) {
       var e = enemies[i];
       if (e.state !== 'walk') continue;
-      if (dist2(e.x, e.y, b.tx, b.ty) < b.radius * b.radius) damageEnemy(e, b.dmg);
+      if (dist2(e.x, e.y, b.tx, b.ty) < b.radius * b.radius) {
+        var tdx = e.x - b.tx, tdy = e.y - b.ty;
+        var td = Math.sqrt(tdx * tdx + tdy * tdy) || 1;
+        damageEnemy(e, b.dmg, (tdx / td) * 44, (tdy / td) * 44, 0);
+      }
     }
-    if (boss && boss.state === 'walk' && dist2(boss.x, boss.y, b.tx, b.ty) < (b.radius + boss.r) * (b.radius + boss.r)) damageBoss(b.dmg);
+    if (boss && boss.state === 'walk' && dist2(boss.x, boss.y, b.tx, b.ty) < (b.radius + boss.r) * (b.radius + boss.r)) damageBoss(b.dmg, 0);
     G.shake = Math.max(G.shake, 3);
     sfx('poof');
   }
@@ -2055,11 +2553,20 @@
   function drawBoss() {
     if (!boss) return;
     if (boss.state === 'walk') {
-      var bob = Math.sin(boss.bob) * 1.4;
-      drawShadow(boss.x, boss.y + 14, 26, 0.22);
-      drawSpr(boss.spr, Math.round(boss.x), Math.round(boss.y + bob), 2, boss.flip, 1);
+      var bob = Math.sin(boss.bob) > 0.35 ? -1 : 0;
+      var bsx = Math.round(boss.x - G.camX) + Math.round(G.camX);
+      var bsy = Math.round(boss.y - G.camY) + Math.round(G.camY);
+      drawShadow(bsx, bsy + 14, 26, 0.22);
+      if (boss.flashT > 0) drawSprWhite(boss.spr, bsx, bsy + bob, 2, boss.flip, 1);
+      else drawSpr(boss.spr, bsx, bsy + bob, 2, boss.flip, 1);
+      if (boss.slowT > 0) {
+        px(bsx + Math.round(Math.sin(boss.bob * 2) * 10), bsy - 12 + bob, 2, 2, '#8ee0ff');
+      }
+      if (boss.dotTicks > 0 && Math.floor(boss.bob * 3) % 2 === 0) {
+        px(bsx - Math.round(Math.cos(boss.bob * 2) * 9), bsy - 10 + bob, 2, 2, '#ffcf5c');
+      }
       /* 왕관 */
-      drawSpr('crown', Math.round(boss.x), Math.round(boss.y + bob - 18), 1, false, 1);
+      drawSpr('crown', bsx, bsy + bob - 18, 1, false, 1);
       /* 포만감 게이지 (보스만!) */
       var w = 40, h = 5;
       var bx = Math.round(boss.x - w / 2), by = Math.round(boss.y - 26);
@@ -2159,10 +2666,18 @@
     for (var i = 0; i < texts.length; i++) {
       var t = texts[i];
       var a = clamp(t.life / t.maxLife, 0, 1);
-      ctx.globalAlpha = a;
-      ctx.fillStyle = t.color || '#4a2f22';
+      ctx.globalAlpha = t.k === 'dmg' ? clamp(a * 1.4, 0, 1) : a;
       ctx.font = (t.size || 8) + 'px Galmuri11Web, Galmuri11, monospace';
-      ctx.fillText(t.txt, Math.round(t.x), Math.round(t.y));
+      var tx = Math.round(t.x), ty = Math.round(t.y);
+      if (t.stroke) {
+        ctx.fillStyle = t.stroke;
+        ctx.fillText(t.txt, tx - 1, ty);
+        ctx.fillText(t.txt, tx + 1, ty);
+        ctx.fillText(t.txt, tx, ty - 1);
+        ctx.fillText(t.txt, tx, ty + 1);
+      }
+      ctx.fillStyle = t.color || '#4a2f22';
+      ctx.fillText(t.txt, tx, ty);
       ctx.globalAlpha = 1;
     }
     ctx.textAlign = 'left';
@@ -2207,16 +2722,17 @@
 
   function drawPlayer() {
     if (!player) return;
-    var bob = Math.sin(player.walk) * 0.9 + (player.squash > 0 ? 1 : 0);
+    var bob = Math.round(Math.sin(player.walk) * 0.9) + (player.squash > 0 ? 1 : 0);
     var alpha = (player.invuln > 0 && Math.floor(player.invuln * 14) % 2 === 0) ? 0.55 : 1;
-    fillCircle(player.x, player.y + 5, 9.5, dark ? '#4a3d55' : '#fff6e8', 0.5);
-    drawShadow(player.x, player.y + 6, 11, 0.2);
-    drawSpr(player.spr, Math.round(player.x), Math.round(player.y + bob), 1, player.flip, alpha);
+    var pxX = Math.round(player.x), pxY = Math.round(player.y);
+    fillCircle(pxX, pxY + 5, 9.5, dark ? '#4a3d55' : '#fff6e8', 0.5);
+    drawShadow(pxX, pxY + 6, 11, 0.2);
+    drawSpr(player.spr, pxX, pxY + bob, 1, player.flip, alpha);
     /* 무적 링 */
     if (player.invuln > 0) {
       ctx.globalAlpha = 0.5 * clamp(player.invuln, 0, 1);
       ctx.fillStyle = '#ffffff';
-      dotCircle(player.x, player.y, 11, 14);
+      dotCircle(pxX, pxY, 11, 14);
       ctx.globalAlpha = 1;
     }
   }
@@ -2260,8 +2776,8 @@
       sx = Math.round(rand(-G.shake, G.shake) * 0.5);
       sy = Math.round(rand(-G.shake, G.shake) * 0.5);
     }
-    var offX = -Math.round(camX - VW / 2) + sx;
-    var offY = -Math.round(camY - VH / 2) + sy;
+    var offX = Math.floor(VW / 2) - camX + sx;
+    var offY = Math.floor(VH / 2) - camY + sy;
 
     ctx.fillStyle = THEME.g3;
     ctx.fillRect(0, 0, VW, VH);
@@ -2322,23 +2838,35 @@
 
   function drawEnemiesSingle(e) {
     var spr = e.spr;
-    var bob = Math.sin(e.bob) * 0.8 + (e.squash > 0 ? 1 : 0);
+    /* 이중 반올림 방지: 카메라 기준 상대 좌표를 한 번만 반올림해 도트 지글거림 차단 */
+    var camXi = Math.round(G.camX), camYi = Math.round(G.camY);
+    var ex = camXi + Math.round(e.x - G.camX);
+    var ey = camYi + Math.round(e.y - G.camY);
+    /* 클래식 2프레임 1px 홉 애니메이션 (소수점 떨림 없음) */
+    var bob = (Math.sin(e.bob) > 0.35 ? -1 : 0) + (e.squash > 0 ? 1 : 0);
     if (e.state === 'happy') {
       spr = e.spr + '_' + e.pose;
-      drawShadow(e.x, e.y + 5, 10, 0.18);
-      drawSpr(spr, Math.round(e.x), Math.round(e.y - (e.pose === 'sleep' ? 2 : 0)), 1, e.flip, 1);
-      if (e.pose === 'sleep') zzz(e.x, e.y - 6, e.st);
+      drawShadow(ex, ey + 5, 10, 0.18);
+      drawSpr(spr, ex, ey - (e.pose === 'sleep' ? 2 : 0), 1, e.flip, 1);
+      if (e.pose === 'sleep') zzz(ex, ey - 6, e.st);
       if (e.st > 1.0) {
         var puff = clamp((e.st - 1.0) / 0.35, 0, 1);
-        fillCircle(e.x, e.y - 3, 5 + puff * 13, dark ? '#ffe9f0' : '#ffffff', 0.6 * (1 - puff));
+        fillCircle(ex, ey - 3, 5 + puff * 13, dark ? '#ffe9f0' : '#ffffff', 0.6 * (1 - puff));
       }
     } else {
-      drawShadow(e.x, e.y + 5, 10, 0.16);
-      drawSpr(spr, Math.round(e.x), Math.round(e.y + bob), 1, e.flip, 1);
+      drawShadow(ex, ey + 5, 10, 0.16);
+      if (e.flashT > 0) drawSprWhite(spr, ex, ey + bob, 1, e.flip, 1);
+      else drawSpr(spr, ex, ey + bob, 1, e.flip, 1);
+      if (e.slowT > 0) {
+        px(ex - 5, ey - 6 + bob, 2, 2, '#8ee0ff');
+      }
+      if (e.dotTicks > 0 && Math.floor(e.bob * 2) % 2 === 0) {
+        px(ex + 1, ey - 9 + bob, 2, 2, '#ffcf5c');
+      }
       var pa = 0.3 + Math.sin(e.bob * 1.6) * 0.18;
       if (pa > 0.2) {
         ctx.globalAlpha = pa;
-        px(e.x + 4, e.y - 8 + bob, 2, 2, '#ff8fb0');
+        px(ex + 4, ey - 8 + bob, 2, 2, '#ff8fb0');
         ctx.globalAlpha = 1;
       }
     }
@@ -2385,9 +2913,9 @@
     if (mapCtx) mapCtx.imageSmoothingEnabled = false;
   }
 
-  /* 게임 중에만 도크를 보이고, 미니맵은 토글 상태를 따른다 */
+  /* 게임 중에만 도크를 보이고(게임오버 컷신은 숨김), 미니맵은 토글 상태를 따른다 */
   function syncMapDock(force) {
-    var onGame = (G.mode === 'playing' || G.mode === 'levelup' || G.mode === 'paused' || G.mode === 'over');
+    var onGame = (G.mode === 'playing' || G.mode === 'levelup' || G.mode === 'paused' || G.mode === 'chest');
     var key = (onGame ? 1 : 0) + '' + (mapOn ? 1 : 0);
     if (!force && key === mapDockState) return;
     mapDockState = key;
@@ -2687,6 +3215,8 @@
     if (G.mode === 'playing') {
       /* 숨겨진 탭에서 백그라운드 Worker 타이머가 도는 중이면 rAF 쪽은 건너뛰어 이중 계산을 막는다 */
       if (!bgTimerOn) stepPlaying(dt);
+    } else if (G.mode === 'chest') {
+      updateChest(dt);
     } else if (G.mode === 'over') {
       updateOver(dt);
     }
@@ -2762,6 +3292,12 @@
     if (endRunBtn) endRunBtn.addEventListener('click', function (e) {
       if (e && e.stopPropagation) e.stopPropagation();
       endRunNow();
+    });
+
+    var chestBtn = $('chestBtn');
+    if (chestBtn) chestBtn.addEventListener('click', function (e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      closeChestModal();
     });
 
     var mute = $('muteBtn');
@@ -2902,7 +3438,7 @@
     return {
       ch: p.char,
       name: isDog ? '시바견' : '치즈냥',
-      tag: isDog ? '튼튼 · 자석 넓음' : '발 빠름',
+      tag: isDog ? '튼튼 · 자석 넓음' : '연사 빠름 · 슬로우',
       weaponId: wid,
       weapon: w ? w.name : '',
       speed: p.baseSpeed,
@@ -2912,7 +3448,7 @@
   }
 
   /* 게이지 최대값 — 두 캐릭터 중 큰 값보다 조금 위 (표시 수치는 게임 값 그대로) */
-  var STAT_MAX = { speed: 70, hp: 160, magnet: 70 };
+  var STAT_MAX = { speed: 56, hp: 160, magnet: 90 };
 
   function setStatBar(barId, valId, v, max) {
     var b = $(barId);

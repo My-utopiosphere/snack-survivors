@@ -17,7 +17,10 @@
     <!-- ── HUD ── -->
     <div id="hud" class="hud" hidden>
       <div class="hud-top">
-        <div id="hearts" class="hearts" aria-label="체력"></div>
+        <div class="hp-box">
+          <div id="hearts" class="hearts" aria-label="체력"></div>
+          <span id="hpNum" class="hp-num">120/120</span>
+        </div>
         <div class="hud-top-right">
           <div id="timer" class="timer">0:00</div>
           <button id="muteBtn" class="icon-btn" aria-label="소리 켜기/끄기" title="소리">🔊</button>
@@ -27,9 +30,13 @@
       <div class="hud-bottom">
         <div class="xp-wrap">
           <span class="xp-label">Lv.<b id="lvText">1</b></span>
-          <div class="xp-track"><div id="xpFill" class="xp-fill"></div><span id="xpNum" class="xp-num">0/5</span><span class="xp-cap"></span></div>
+          <div class="xp-track"><div id="xpFill" class="xp-fill"></div><span id="xpNum" class="xp-num">0/13</span><span class="xp-cap"></span></div>
         </div>
         <div class="fed-chip"><canvas id="fedIcon" width="10" height="4" class="fed-icon"></canvas><span>배부른 친구 <b id="fedText">0</b></span></div>
+      </div>
+      <div id="invBar" class="inv-bar" aria-label="보유 간식 및 패시브">
+        <div id="invWeapons" class="inv-row"></div>
+        <div id="invPassives" class="inv-row"></div>
       </div>
     </div>
 
@@ -55,7 +62,7 @@
           <button class="char-card is-on" data-char="cat" type="button">
             <canvas class="char-preview" data-char="cat" width="84" height="84"></canvas>
             <span class="char-name">치즈냥</span>
-            <span class="char-desc">츄르 샷 · 발 빠름</span>
+            <span class="char-desc">츄르(슬로우) · 연사 빠름</span>
           </button>
           <button class="char-card" data-char="dog" type="button">
             <canvas class="char-preview" data-char="dog" width="84" height="84"></canvas>
@@ -108,6 +115,19 @@
       <div class="panel level-panel">
         <div class="lv-head"><span class="lv-badge">Lv.<b id="lvUpNum">2</b></span><span class="lv-title">간식을 골라요!</span></div>
         <div id="cardRow" class="card-row"></div>
+      </div>
+    </div>
+
+    <!-- ── 보스 황금 간식 상자 룰렛 ── -->
+    <div id="chestScreen" class="screen" hidden>
+      <div class="panel chest-panel">
+        <div class="chest-head">
+          <canvas id="chestModalIcon" class="chest-icon" width="52" height="48" aria-label="황금 간식 상자"></canvas>
+          <span class="chest-title">황금 간식 상자!</span>
+          <span id="chestSub" class="chest-sub">룰렛이 돌아가는 중...</span>
+        </div>
+        <div id="chestList" class="chest-list"></div>
+        <button id="chestBtn" class="end-btn" type="button">받기 ▶</button>
       </div>
     </div>
 

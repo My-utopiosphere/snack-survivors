@@ -272,6 +272,58 @@
     '.DDDDDD.'
   ];
 
+  /* 패시브 전용 아이콘 */
+  /* 간식 주머니 (10x9) */
+  var POUCH10 = [
+    '..DD..DD..',
+    '.DLLDDLLD.',
+    '..DRRRRD..',
+    '.DYYYYYYD.',
+    'DYLLLLLLYD',
+    'DYYRRRRYYD',
+    'DYYYRRYYYD',
+    'DYYYYYYYYD',
+    '.DDDDDDDD.'
+  ];
+
+  /* 자석 목줄 (10x9) */
+  var COLLAR10 = [
+    '..DDDDDD..',
+    '.DPRRRRPD.',
+    'DPRDDDDPRD',
+    'DRD....DRD',
+    'DRD.DD.DRD',
+    '.DRDGGDRD.',
+    '..DGLLGD..',
+    '..DGGGGD..',
+    '...DDDD...'
+  ];
+
+  /* 발바닥 젤리 (10x9) */
+  var PAW10 = [
+    '.DD.DD.DD.',
+    'DPLDPPDLPD',
+    '.DD.DD.DD.',
+    '..DDDDDD..',
+    '.DPPLLLPD.',
+    'DPPPPPPPPD',
+    'DPPPPPPPPD',
+    '.DPPPPPPD.',
+    '..DDDDDD..'
+  ];
+
+  /* 커다란 밥그릇 (10x8) */
+  var BOWL10 = [
+    '..DD..DD..',
+    '.DKLDDKLD.',
+    'DKLKLKLKLD',
+    'DDDDDDDDDD',
+    'DMMMMLLMMD',
+    'DMMMMMMMMD',
+    '.DMMMMMMD.',
+    '..DDDDDD..'
+  ];
+
   /* ── 생성기 ───────────────────────────────── */
   function makeSprite(rows, pal) {
     var w = 0, i;
@@ -347,6 +399,12 @@
   SPR.cookie = makeSprite(COOKIE8, { D: '#a9713f', L: '#f2c98a', S: '#ff8f9e' });
   SPR.potato = makeSprite(POTATO10, { D: '#7a4415', G: '#c9772e', L: '#e8a95c' });
   SPR.tuna = makeSprite(TUNA8, { D: '#4a4a58', C: '#d8dee9', R: '#6c9bd2', W: '#ffffff' });
+
+  /* 패시브 전용 아이콘 */
+  SPR.icon_pouch = makeSprite(POUCH10, { D: '#7a4415', Y: '#f2c078', L: '#ffe9b8', R: '#ff7fa6' });
+  SPR.icon_collar = makeSprite(COLLAR10, { D: '#5a3240', R: '#58b4e8', P: '#9cd8f8', G: '#ffcf5c', L: '#fff4cf' });
+  SPR.icon_jelly = makeSprite(PAW10, { D: '#7a2c46', P: '#ff8fb0', L: '#ffd8e4' });
+  SPR.icon_bowl = makeSprite(BOWL10, { D: '#4a2f22', K: '#b97a45', L: '#ffe9b8', M: '#67c8a3' });
 
   window.SPR = SPR;
   window.SPRITE_MAKE = makeSprite;
