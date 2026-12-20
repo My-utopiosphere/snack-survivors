@@ -791,6 +791,40 @@
   SPR.ico_ff = makeSprite(ICO_FF, UI_PAL);
   SPR.ico_heart = makeSprite(ICO_HEART, UI_PAL);
 
+  /* ── v2.4: 30분 완주 클리어 엔딩 컷신용 도트 스프라이트 ──
+     빈 간식 바구니 · 쌍알람 자명종 · 파란 간식 포대(산더미 연출용) */
+  var BASKET10 = [
+    '..DDDDDD..',
+    '.DLLLLLLD.',
+    '.DL....LD.',
+    'DDDDDDDDDD',
+    'DWLLWLLWLD',
+    'DLLWLLWLLD',
+    'DWLLWLLWLD',
+    'DLLWLLWLLD',
+    '.DLLLLLLD.',
+    '..DDDDDD..'
+  ];
+
+  var ALARM12 = [
+    '..DD....DD..',
+    '.DGGD..DGGD.',
+    '.DGLD..DLGD.',
+    '.DDDDDDDDDD.',
+    'DRRRRRRRRRRD',
+    'DRWWWWWWWWRD',
+    'DRWWWKWWWWRD',
+    'DRWWWKWWWWRD',
+    'DRWWWKKWWWRD',
+    'DRWWWWWWWWRD',
+    '.DRRRRRRRRD.',
+    '..DD....DD..'
+  ];
+
+  SPR.icon_pouch_alt = makeSprite(POUCH10, { D: '#3f4a6b', Y: '#9fc4f0', L: '#e8f3ff', R: '#ffd257' });
+  SPR.basket = makeSprite(BASKET10, { D: '#6a3d1e', L: '#d99a52', W: '#f2c078' });
+  SPR.alarm_clock = makeSprite(ALARM12, { D: '#3a2233', R: '#e0455f', G: '#ffd257', L: '#fff4bd', W: '#fff4dd', K: '#4a2f22' });
+
   window.SPR = SPR;
   window.SPRITE_MAKE = makeSprite;
 })();

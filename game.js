@@ -208,7 +208,8 @@
     gameover: 600, start: 300, select: 90,
     bossdown: 700, reward: 500, rewardHeart: 350,
     feed: 160, unlock: 600, deny: 200,
-    uiPop: 45, coin: 260, buy: 260, hiss: 420
+    uiPop: 45, coin: 260, buy: 260, hiss: 420,
+    stamp: 500, leave: 600, alarm: 500, work: 600
   };
 
   function sfx(name) {
@@ -280,6 +281,39 @@
       /* v2.3.1 상인 이스터에그 — 고양이 '캬아악' 하악질 */
       case 'hiss':
         hissSound();
+        break;
+      /* v2.4 1단계 — 묵직한 도장 '쾅!' */
+      case 'stamp':
+        tone(170, 0.12, 'square', 0.11, 70);
+        setTimeout(function () { tone(74, 0.36, 'sawtooth', 0.1, 42); }, 42);
+        setTimeout(function () { tone(1046, 0.09, 'triangle', 0.04, 1396); }, 230);
+        break;
+      /* v2.4 2단계 — 빈 바구니 들고 룰루랄라 퇴근길 */
+      case 'leave':
+        tone(523, 0.11, 'triangle', 0.055, 523);
+        setTimeout(function () { tone(659, 0.11, 'triangle', 0.055, 659); }, 115);
+        setTimeout(function () { tone(784, 0.11, 'triangle', 0.055, 784); }, 230);
+        setTimeout(function () { tone(659, 0.11, 'triangle', 0.05, 659); }, 345);
+        setTimeout(function () { tone(784, 0.11, 'square', 0.045, 784); }, 460);
+        setTimeout(function () { tone(1046, 0.2, 'triangle', 0.055, 1046); }, 575);
+        break;
+      /* v2.4 3단계 — 따르릉 따르릉 자명종 */
+      case 'alarm':
+        tone(1046, 0.07, 'square', 0.055, 1046);
+        setTimeout(function () { tone(1318, 0.07, 'square', 0.05, 1318); }, 78);
+        setTimeout(function () { tone(1046, 0.07, 'square', 0.055, 1046); }, 156);
+        setTimeout(function () { tone(1318, 0.07, 'square', 0.05, 1318); }, 234);
+        setTimeout(function () { tone(1046, 0.07, 'square', 0.055, 1046); }, 312);
+        setTimeout(function () { tone(1568, 0.13, 'triangle', 0.045, 1568); }, 390);
+        break;
+      /* v2.4 3단계 — 경쾌한 출근 팡파레 */
+      case 'work':
+        tone(523, 0.09, 'square', 0.05, 523);
+        setTimeout(function () { tone(659, 0.09, 'square', 0.05, 659); }, 95);
+        setTimeout(function () { tone(784, 0.09, 'square', 0.05, 784); }, 190);
+        setTimeout(function () { tone(1046, 0.22, 'triangle', 0.06, 1046); }, 285);
+        setTimeout(function () { tone(784, 0.1, 'triangle', 0.05, 784); }, 385);
+        setTimeout(function () { tone(1046, 0.26, 'triangle', 0.06, 1318); }, 480);
         break;
     }
   }
@@ -495,6 +529,11 @@
   var COIN_PER_FED = 100;     /* 배부른 친구 100마리당 1코인 */
   var COIN_PER_BOSS = 15;     /* 보스 처치 1마리당 15코인 */
   var EARLY_END_SEC = 15;     /* 이 시간 안에 여기까지만 하면 포만감 미소모 */
+  /* v2.4: 한 판 30분 제한 + 30분 완주 클리어 엔딩 */
+  var RUN_LIMIT_SEC = 1800;      /* 30:00 도달 시 게임오버 대신 클리어 엔딩 */
+  var CLEAR_BONUS_COINS = 50;    /* 30분 완주 보너스 발바닥 코인 */
+  var ENDING_STAGE1_SEC = 2.2;   /* 1단계 도장 연출 시간(클릭 시 즉시 2단계) */
+  var ENDING_STAGE3_SEC = 2.4;   /* 3단계 다음 날 출근 컷신 길이(클릭 시 스킵) */
 
   /* 상점 아이템 (v2.2) — 산 것은 localStorage에 영구 저장 */
   var SHOP_ITEMS = {
@@ -648,7 +687,7 @@
 
   /* ═══════════ 게임 상태 ═══════════ */
   var G = {
-    mode: 'title',      /* title | playing | levelup | paused | over | result */
+    mode: 'title',      /* title | playing | levelup | paused | over | result | ending */
     t: 0,
     fed: 0,
     xpTotal: 0,
@@ -681,6 +720,10 @@
   var uid = 1;
 
   var over = { t: 0, phase: 0, spawned: false, inflate: 0, done: false, name: '' };
+
+  /* v2.4: 30분 완주 클리어 엔딩 상태
+     stage 1 = 도장·포만감 피날레 / 2 = 노을 칼퇴근 컷신·정산 / 3 = 다음 날 출근 컷신 */
+  var END = { stage: 0, t: 0, total: 0, hearts: [] };
 
   /* ═══════════ 플레이어 ═══════════ */
   function makePlayer(ch) {
@@ -1772,6 +1815,14 @@
     G.settled = false;
     G.settleInfo = null;
     over = { t: 0, phase: 0, spawned: false, inflate: 0, done: false, name: '' };
+    END.stage = 0;
+    END.t = 0;
+    END.total = 0;
+    END.hearts = [];
+    var e1r = $('ending1'), e2r = $('ending2'), e3r = $('ending3');
+    if (e1r) { e1r.hidden = true; e1r.classList.remove('is-slam'); }
+    if (e2r) { e2r.hidden = true; e2r.classList.remove('is-in'); }
+    if (e3r) { e3r.hidden = true; e3r.classList.remove('is-in'); }
     chestState = { active: false, t: 0, tickT: 0, done: false, rewards: [], spinPool: [], xpBonus: 0, opened: 0 };
     lvLockUntil = 0;
     hudCache = { hp: -1, maxHp: -1, lv: -1, fed: -1, xp: -1, t: -1, inv: '' };
@@ -1942,6 +1993,558 @@
   function refreshBestTexts() {
     if ($('bestTimeText')) $('bestTimeText').textContent = fmtTime(loadNum(KEY.bestTime, 0));
     if ($('bestFedText')) $('bestFedText').textContent = String(loadNum(KEY.bestFed, 0));
+  }
+
+  /* ═══════════ v2.4: 30분 완주 클리어 엔딩 ═══════════ */
+  function endCharSpr() {
+    return (player && player.spr && SPR[player.spr]) ? player.spr : 'player_cat';
+  }
+
+  /* 엔딩 전용 캔버스에 도트 스프라이트를 선명하게 그린다 */
+  function endSpr(g, name, cx, cy, sc, flip, alpha) {
+    var s = SPR[name];
+    if (!s) return;
+    var scale2 = sc || 1;
+    var w = s.w * scale2, h = s.h * scale2;
+    var dx = Math.round(cx - w / 2), dy = Math.round(cy - h / 2);
+    var pa = g.globalAlpha;
+    if (alpha !== undefined && alpha !== null) g.globalAlpha = alpha;
+    if (flip) {
+      g.save();
+      g.translate(dx + w, dy);
+      g.scale(-1, 1);
+      g.drawImage(s.canvas, 0, 0, s.w, s.h, 0, 0, w, h);
+      g.restore();
+    } else {
+      g.drawImage(s.canvas, 0, 0, s.w, s.h, dx, dy, w, h);
+    }
+    g.globalAlpha = pa;
+  }
+
+  function epx(g, x, y, w, h, color) {
+    g.fillStyle = color;
+    g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  }
+
+  /* 30분 완주 정산 — 최고 기록 갱신 + 발바닥 코인(친구 100마리당 1 + 대장 15 + 완주 보너스 50)
+     포만감은 정상 완주이므로 1칸 소모(최소 0칸). 이번 판에서 한 번만 한다. */
+  function settleClear() {
+    if (G.settled) return G.settleInfo;
+    G.settled = true;
+    var bestTime = loadNum(KEY.bestTime, 0);
+    var bestFed = loadNum(KEY.bestFed, 0);
+    var bestScore = loadNum(KEY.bestScore, 0);
+    var totalFed = loadNum(KEY.totalFed, 0);
+    G.score = Math.floor(G.t * 10 + G.fed * 30 + G.xpTotal * 2);
+    var isNewTime = G.t > bestTime;
+    var isNewFed = G.fed > bestFed;
+    var isNewScore = G.score > bestScore;
+    saveNum(KEY.bestTime, Math.max(bestTime, Math.floor(G.t)));
+    saveNum(KEY.bestFed, Math.max(bestFed, G.fed));
+    saveNum(KEY.bestScore, Math.max(bestScore, G.score));
+    saveNum(KEY.totalFed, totalFed + G.fed);
+    saveNum(KEY.runs, loadNum(KEY.runs, 0) + 1);
+
+    var settleCh = (player && player.char === 'dog') ? 'dog' : 'cat';
+    var fedCoins = Math.floor(G.fed / COIN_PER_FED);
+    var bossKills = G.bossKills || 0;
+    var bossCoins = bossKills * COIN_PER_BOSS;
+    var clearBonus = CLEAR_BONUS_COINS;
+    var earned = fedCoins + bossCoins + clearBonus;
+    var fullBefore = fullnessOf(settleCh);
+    var fullAfter = fullBefore;
+    var fullMsg;
+    if (fullBefore > 0) {
+      fullAfter = fullBefore - 1;
+      meta.fullness[settleCh] = fullAfter;
+      fullMsg = '포만감 1칸 소모 (' + fullAfter + '/' + MAX_FULL + ' 남음)';
+    } else {
+      meta.fullness[settleCh] = 0;
+      fullMsg = '포만감이 이미 0칸이에요 (간식 파워 -10%)';
+    }
+    meta.coins = Math.max(0, meta.coins) + earned;
+    saveMeta();
+    G.settleInfo = {
+      ch: settleCh, fedCoins: fedCoins, bossKills: bossKills, bossCoins: bossCoins,
+      clearBonus: clearBonus, clear: true, earned: earned,
+      fullBefore: fullBefore, fullAfter: fullAfter, fullKept: false, fullMsg: fullMsg,
+      isNewTime: isNewTime, isNewFed: isNewFed, isNewScore: isNewScore
+    };
+    return G.settleInfo;
+  }
+
+  /* 1단계 진입: 30:00 도달 — 친구들 꿀잠 + 도장 '오늘의 간식 배급 완료!' */
+  function startEnding() {
+    if (G.mode === 'ending' || !player) return false;
+    G.t = RUN_LIMIT_SEC;
+    clearInput();
+    G.mode = 'ending';
+    stopBgTimer();
+    bgmStop();
+    $('pauseScreen').hidden = true;
+    $('levelupScreen').hidden = true;
+    if ($('chestScreen')) $('chestScreen').hidden = true;
+    chestState.active = false;
+    $('skipBtn').hidden = true;
+    $('bossWarn').hidden = true;
+    $('hint').hidden = true;
+    var joy = $('joy');
+    if (joy) joy.hidden = true;
+
+    END.stage = 1;
+    END.t = 0;
+    END.total = 0;
+    END.hearts = [];
+    /* 첫 프레임부터 도트 하트가 반짝이도록 씨앗 하트 몇 개를 미리 띄운다 */
+    for (var hi = 0; hi < 6; hi++) {
+      END.hearts.push({
+        x: player.x + rand(-56, 56),
+        y: player.y + rand(-30, 20),
+        ph: rand(TAU),
+        sp: rand(0.5, 0.9),
+        age: rand(0, 0.35)
+      });
+    }
+    /* 인게임 친구(몹)들이 멈추고 기분 좋게 낮잠(zZ) · 도트 하트 피날레 */
+    for (var i = 0; i < enemies.length; i++) {
+      var e = enemies[i];
+      e.state = 'happy';
+      e.pose = 'sleep';
+      e.st = 0;
+      e.seed = (i * 37) % 100;
+    }
+    if (boss) boss.seed = 50;
+
+    settleClear();
+    hudCache.t = -1;
+    syncHud(true);
+    if ($('timer')) $('timer').textContent = fmtTime(RUN_LIMIT_SEC);   /* 30:00 고정 표시 */
+    $('hud').hidden = false;
+
+    var e1 = $('ending1');
+    if (e1) {
+      e1.hidden = false;
+      e1.classList.remove('is-slam');
+      void e1.offsetWidth;
+      e1.classList.add('is-slam');
+    }
+    sfx('stamp');
+    return true;
+  }
+
+  /* 2단계: 노을 지는 저녁 칼퇴근 컷신 + 오늘의 정산창 */
+  function goEndingStage2() {
+    if (G.mode !== 'ending' || END.stage !== 1) return;
+    END.stage = 2;
+    END.t = 0;
+    var e1 = $('ending1');
+    if (e1) { e1.hidden = true; e1.classList.remove('is-slam'); }
+    $('hud').hidden = true;
+    var si = G.settleInfo || {};
+    if ($('end2Time')) $('end2Time').textContent = fmtTime(RUN_LIMIT_SEC);
+    if ($('end2Fed')) $('end2Fed').textContent = String(G.fed);
+    if ($('end2Boss')) $('end2Boss').textContent = String(G.bossKills || 0);
+    if ($('end2Earn')) $('end2Earn').textContent = '+' + (si.earned || 0);
+    if ($('end2Have')) $('end2Have').textContent = String(meta.coins);
+    if ($('end2Detail')) $('end2Detail').textContent =
+      '배부른 친구 +' + (si.fedCoins || 0) + ' · 대장 +' + (si.bossCoins || 0) + ' · 30분 완주 보너스 +' + (si.clearBonus || 0);
+    if ($('end2Full')) $('end2Full').textContent = si.fullMsg || '';
+    paintCoinCanvases();
+    var e2 = $('ending2');
+    if (e2) {
+      e2.hidden = false;
+      e2.classList.remove('is-in');
+      void e2.offsetWidth;
+      e2.classList.add('is-in');
+    }
+    drawEndingCut2(0);
+    sfx('leave');
+  }
+
+  /* 3단계: '다음 날로' — 자명종 + 산더미 간식 포대 + 앞치마 출근 컷신 */
+  function goEndingStage3() {
+    if (G.mode !== 'ending' || END.stage !== 2) return false;
+    END.stage = 3;
+    END.t = 0;
+    var e2 = $('ending2'); if (e2) e2.hidden = true;
+    var e3 = $('ending3');
+    if (e3) {
+      e3.hidden = false;
+      e3.classList.remove('is-in');
+      void e3.offsetWidth;
+      e3.classList.add('is-in');
+    }
+    drawEndingCut3(0);
+    sfx('alarm');
+    setTimeout(function () { if (G.mode === 'ending' && END.stage === 3) sfx('work'); }, 900);
+    return true;
+  }
+
+  /* 컷신 종료 → 타이틀 복귀 */
+  function finishEnding() {
+    if (G.mode !== 'ending') return;
+    END.stage = 0;
+    END.t = 0;
+    END.hearts = [];
+    var e1 = $('ending1'), e2 = $('ending2'), e3 = $('ending3');
+    if (e1) { e1.hidden = true; e1.classList.remove('is-slam'); }
+    if (e2) { e2.hidden = true; e2.classList.remove('is-in'); }
+    if (e3) { e3.hidden = true; e3.classList.remove('is-in'); }
+    $('hud').hidden = true;
+    $('titleScreen').hidden = false;
+    $('levelupScreen').hidden = true;
+    $('resultScreen').hidden = true;
+    $('pauseScreen').hidden = true;
+    $('bossBarWrap').hidden = true;
+    $('bossWarn').hidden = true;
+    $('skipBtn').hidden = true;
+    $('hint').hidden = true;
+    G.mode = 'title';
+    bgmStop();
+    clearInput();
+    refreshBestTexts();
+    drawCharPreviews();
+    renderCharStats();
+    setTitleTab('play');
+    paintCoinCanvases();
+    updateMetaUi();
+  }
+
+  /* 클릭·키(스페이스/엔터)로 현재 단계를 넘긴다 */
+  function advanceEnding() {
+    if (G.mode !== 'ending') return;
+    if (END.stage === 1) goEndingStage2();
+    else if (END.stage === 3) finishEnding();
+  }
+
+  function updateEnding(dt) {
+    if (G.mode !== 'ending') return;
+    END.t += dt;
+    END.total += dt;
+    if (END.stage === 1) {
+      /* 화면 안에 도트 하트(SPR.ico_heart)가 계속 피어오른다 */
+      var want = Math.min(16, Math.floor(END.t * 8) + 2);
+      while (END.hearts.length < want) {
+        END.hearts.push({
+          x: player.x + rand(-64, 64),
+          y: player.y + rand(-34, 26),
+          ph: rand(TAU),
+          sp: rand(0.5, 0.95),
+          age: 0
+        });
+      }
+      for (var i = END.hearts.length - 1; i >= 0; i--) {
+        END.hearts[i].age += dt * END.hearts[i].sp;
+        if (END.hearts[i].age > 1.4) END.hearts.splice(i, 1);
+      }
+      if (END.t >= ENDING_STAGE1_SEC) goEndingStage2();
+    } else if (END.stage === 3) {
+      if (END.t >= ENDING_STAGE3_SEC) finishEnding();
+    }
+  }
+
+  /* 1단계: 멈춘 인게임 필드 위로 피어오르는 도트 하트 */
+  function drawEndingHeartsWorld() {
+    for (var i = 0; i < END.hearts.length; i++) {
+      var h = END.hearts[i];
+      var a = clamp(1.4 - h.age, 0, 1);
+      var hx = Math.round(h.x + Math.sin(h.age * 5 + h.ph) * 4);
+      var hy = Math.round(h.y - h.age * 16);
+      drawSpr('ico_heart', hx, hy, 2, false, a);
+    }
+  }
+
+  /* 2단계 컷신 — 노을 지는 저녁 풍경 속 빈 간식 바구니를 들고 룰루랄라 퇴근 (논리 160x65, 2배 = 320x130) */
+  function drawEndingCut2(t) {
+    var c = $('endingCut2');
+    if (!c) return;
+    var g = c.getContext('2d');
+    if (!g) return;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.imageSmoothingEnabled = false;
+    g.clearRect(0, 0, c.width, c.height);
+    g.setTransform(2, 0, 0, 2, 0, 0);
+    var W = 160;
+    /* 노을 하늘: 보라 → 분홍 → 주황 → 금빛 계단 */
+    var bands = [
+      [0, '#2c2050'], [9, '#43296b'], [16, '#6d3480'], [22, '#9a3f85'],
+      [28, '#d1527a'], [33, '#f0695f'], [38, '#ff8a4f'], [42, '#ffb056'], [46, '#ffd27a']
+    ];
+    for (var i = 0; i < bands.length; i++) {
+      var y0 = bands[i][0];
+      var y1 = (i + 1 < bands.length) ? bands[i + 1][0] : 48;
+      epx(g, 0, y0, W, y1 - y0, bands[i][1]);
+    }
+    /* 별 */
+    var tw = Math.sin(t * 3) * 0.5 + 0.5;
+    epx(g, 18, 4, 1, 1, tw > 0.4 ? '#fff3c4' : '#c9b8ea');
+    epx(g, 56, 7, 1, 1, tw < 0.5 ? '#fff3c4' : '#c9b8ea');
+    epx(g, 134, 5, 1, 1, '#fff3c4');
+    epx(g, 98, 3, 1, 1, tw > 0.6 ? '#fff3c4' : '#9a86c8');
+    epx(g, 74, 10, 1, 1, '#fff3c4');
+    /* 구름 (천천히 왼쪽으로 흐름) */
+    function cloud(cx, cy, colA, colB) {
+      epx(g, cx, cy, 18, 2, colA);
+      epx(g, cx + 4, cy - 2, 10, 2, colB);
+      epx(g, cx + 10, cy + 2, 8, 1, colA);
+    }
+    var co = (t * 2.0) % 200;
+    cloud(160 - co, 14, '#f2917f', '#ffb199');
+    cloud(360 - co, 21, '#7b3f8f', '#9a3f85');
+    cloud(250 - co, 9, '#8a4a9a', '#b1679f');
+    /* 반쯤 진 해 */
+    var sunX = 112, sunY = 44;
+    for (var sy = -13; sy <= 0; sy++) {
+      var half = Math.round(Math.sqrt(Math.max(0, 13 * 13 - sy * sy)));
+      epx(g, sunX - half, sunY + sy, half * 2 + 1, 1, sy < -5 ? '#ffe27a' : '#ffcf5c');
+    }
+    epx(g, sunX - 9, sunY - 9, 7, 2, '#fff1b0');
+    epx(g, sunX - 4, sunY - 11, 4, 2, '#fff1b0');
+    /* 먼 동네 실루엣 + 불 켜진 창문 (7px/s로 흐름) */
+    var off = Math.round((t * 7) % 48);
+    for (var k = -1; k < 5; k++) {
+      var hx = k * 48 - off;
+      epx(g, hx + 2, 35, 22, 11, '#3a2550');
+      epx(g, hx + 0, 35, 26, 2, '#2b1a3e');
+      epx(g, hx + 6, 31, 14, 2, '#2b1a3e');
+      epx(g, hx + 12, 29, 2, 2, '#2b1a3e');
+      epx(g, hx + 26, 38, 14, 8, '#452c5e');
+      epx(g, hx + 24, 38, 18, 2, '#2f1d44');
+      /* 창문 불 (깜빡임) */
+      var lit = Math.floor(t * 1.4 + k) % 4 !== 0;
+      epx(g, hx + 6, 38, 3, 3, lit ? '#ffd06a' : '#c98a4a');
+      epx(g, hx + 15, 38, 3, 3, '#ffb84a');
+      epx(g, hx + 32, 40, 2, 2, lit ? '#ffd06a' : '#c98a4a');
+      epx(g, hx + 37, 40, 2, 2, '#ff9d5c');
+      /* 굴뚝 연기 */
+      epx(g, hx + 16, 25 - Math.round((t * 5 + k * 3) % 4), 2, 2, 'rgba(255,210,190,0.55)');
+    }
+    /* 전봇대 + 축 늘어진 전선 (56px 간격) */
+    var poff = Math.round((t * 7) % 56);
+    for (var p = -1; p < 4; p++) {
+      var pxp = p * 56 - poff + 18;
+      epx(g, pxp, 12, 2, 34, '#241536');
+      epx(g, pxp - 5, 15, 12, 2, '#241536');
+      epx(g, pxp - 3, 20, 8, 1, '#241536');
+      for (var wx = 0; wx < 56; wx++) {
+        var sag = Math.round(Math.sin((wx / 56) * Math.PI) * 4);
+        epx(g, pxp + 1 + wx, 16 + sag, 1, 1, 'rgba(36,21,54,0.85)');
+      }
+    }
+    /* 땅 · 길 */
+    epx(g, 0, 46, W, 19, '#4b2b52');
+    epx(g, 0, 46, W, 1, '#8a4a7a');
+    epx(g, 0, 47, W, 3, '#5d3560');
+    epx(g, 0, 50, W, 15, '#6a4164');
+    epx(g, 0, 62, W, 3, '#5a3558');
+    /* 인도 점선 (걸음 속도로 흐름) */
+    for (var d = -1; d < 9; d++) {
+      var dxp = d * 24 - Math.round((t * 38) % 24);
+      epx(g, dxp, 56, 10, 2, '#8e5b7c');
+    }
+    /* 가로등 */
+    var loff = Math.round((t * 7) % 84);
+    for (var l = -1; l < 3; l++) {
+      var lx = l * 84 - loff + 46;
+      epx(g, lx, 26, 2, 22, '#2a183c');
+      epx(g, lx - 4, 25, 8, 2, '#2a183c');
+      epx(g, lx - 3, 27, 4, 2, '#ffe27a');
+      g.fillStyle = 'rgba(255,226,122,0.14)';
+      g.beginPath(); g.arc(lx - 1, 33, 8, 0, Math.PI * 2); g.fill();
+      epx(g, lx - 1, 29, 2, 6, 'rgba(255,226,122,0.35)');
+    }
+    /* 캐릭터 — 빈 간식 바구니를 들고 룰루랄라 걷기 */
+    var step = Math.sin(t * 9);
+    var hop = Math.abs(Math.sin(t * 9)) * 2;
+    var cx = 60 + Math.round(Math.sin(t * 1.4) * 2);
+    var cy = 50 - Math.round(hop);
+    epx(g, cx - 9, 60, 18, 2, 'rgba(20,10,30,0.45)');
+    endSpr(g, endCharSpr(), cx, cy, 2, false, 1);
+    /* 빈 간식 바구니 (걸음에 맞춰 살짝 흔들) */
+    var bax = cx + 13, bay = cy + 4 + Math.round(step * 1.2);
+    endSpr(g, 'basket', bax, bay, 2, false, 1);
+    /* 빈 바구니 위 반짝임 */
+    var sp = (t * 1.6) % 1;
+    if (sp < 0.32) {
+      epx(g, bax - 6, bay - 14, 2, 2, '#fff3c4');
+      epx(g, bax + 4, bay - 17, 1, 1, '#fff3c4');
+    }
+    /* 룰루랄라 음표 · 하트 (도트 아이콘) */
+    var nAge = (t * 0.85) % 1;
+    endSpr(g, 'ico_note', cx - 12 - Math.round(nAge * 5), cy - 16 - nAge * 9, 1, false, clamp(1 - nAge, 0, 1));
+    var hAge = ((t * 0.85) + 0.5) % 1;
+    endSpr(g, 'ico_heart', cx - 16 - Math.round(hAge * 5), cy - 10 - hAge * 9, 1, false, clamp(0.95 - hAge, 0, 1));
+    g.setTransform(1, 0, 0, 1, 0, 0);
+  }
+
+  /* 3단계 컷신 — 아침 햇살 · 따르릉 자명종 · 산더미 간식 포대 앞 비장한 앞치마 (논리 160x65, 2배 = 320x130) */
+  function drawEndingCut3(t) {
+    var c = $('endingCut3');
+    if (!c) return;
+    var g = c.getContext('2d');
+    if (!g) return;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.imageSmoothingEnabled = false;
+    g.clearRect(0, 0, c.width, c.height);
+    g.setTransform(2, 0, 0, 2, 0, 0);
+    var W = 160;
+    /* 아침 하늘 */
+    var bands = [
+      [0, '#8fd0f5'], [10, '#b8e4fb'], [21, '#e3f5ec'], [30, '#fff3c4'], [37, '#ffe6a0'], [41, '#f7d991']
+    ];
+    for (var i = 0; i < bands.length; i++) {
+      var y0 = bands[i][0];
+      var y1 = (i + 1 < bands.length) ? bands[i + 1][0] : 42;
+      epx(g, 0, y0, W, y1 - y0, bands[i][1]);
+    }
+    /* 아침 해 + 햇살 */
+    var sunX = 24, sunY = 12;
+    g.fillStyle = 'rgba(255,244,168,0.28)';
+    g.beginPath(); g.moveTo(sunX, sunY); g.lineTo(96, 42); g.lineTo(56, 42); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(255,244,168,0.22)';
+    g.beginPath(); g.moveTo(sunX, sunY); g.lineTo(150, 42); g.lineTo(118, 42); g.closePath(); g.fill();
+    for (var sy = -9; sy <= 9; sy++) {
+      var half = Math.round(Math.sqrt(Math.max(0, 9 * 9 - sy * sy)));
+      epx(g, sunX - half, sunY + sy, half * 2 + 1, 1, '#ffe27a');
+    }
+    epx(g, sunX - 5, sunY - 4, 8, 5, '#fff6c0');
+    /* 흘러가는 흰 구름 */
+    var co = (t * 3.0) % 200;
+    for (var ci = 0; ci < 3; ci++) {
+      var clx = 170 - co + ci * 70;
+      epx(g, clx, 12 + (ci % 2) * 8, 20, 3, 'rgba(255,255,255,0.85)');
+      epx(g, clx + 5, 9 + (ci % 2) * 8, 10, 3, 'rgba(255,255,255,0.92)');
+    }
+    /* 마루 바닥 */
+    epx(g, 0, 41, W, 24, '#f2d7a0');
+    epx(g, 0, 41, W, 1, '#cfa268');
+    epx(g, 0, 48, W, 1, '#e0bd82');
+    epx(g, 0, 56, W, 1, '#e0bd82');
+    epx(g, 0, 63, W, 2, '#d9b372');
+    /* 창문 (햇살 들어오는 창) */
+    epx(g, 6, 4, 26, 24, '#fff6dc');
+    epx(g, 6, 4, 26, 2, '#b98f6e'); epx(g, 6, 26, 26, 2, '#b98f6e');
+    epx(g, 6, 4, 2, 24, '#b98f6e'); epx(g, 30, 4, 2, 24, '#b98f6e');
+    epx(g, 18, 4, 2, 24, '#b98f6e'); epx(g, 6, 15, 26, 2, '#b98f6e');
+    epx(g, 32, 27, 92, 2, 'rgba(255,239,160,0.32)');
+
+    /* 산더미처럼 쌓인 새 간식 포대 (오른쪽) */
+    var bagW = 10, bagH = 9;
+    var pileRows = 6;
+    for (var r = 0; r < pileRows; r++) {
+      var n = pileRows - r;
+      var x0 = 94 + r * 5;
+      var yTop = 51 - r * 7;
+      for (var bi = 0; bi < n; bi++) {
+        var bagX = x0 + bi * bagW;
+        var jig = (t < 1.1 && ((Math.floor(t * 18) + bi + r) % 5 === 0)) ? 1 : 0;
+        var bagName = ((bi + r) % 2 === 0) ? 'icon_pouch' : 'icon_pouch_alt';
+        endSpr(g, bagName, bagX + 5, yTop + 4 - jig, 1, false, 1);
+      }
+    }
+    /* 포대 산 위 반짝임 */
+    var spark = (t * 2.2) % 1;
+    if (spark < 0.4) {
+      epx(g, 132, 12, 2, 2, '#ffffff');
+      epx(g, 104, 26, 1, 1, '#fff6c0');
+      epx(g, 148, 38, 1, 1, '#fff6c0');
+    }
+
+    /* 따르릉 울리는 도트 자명종 */
+    var ring = Math.floor(t * 26) % 2;
+    var ax = 40 + (ring ? 1 : -1) * (t < 1.5 ? 1 : 0);
+    var ay = 48 + (ring ? 0 : 1) * (t < 1.5 ? 1 : 0);
+    epx(g, ax - 11, 59, 22, 2, 'rgba(74,47,34,0.25)');
+    endSpr(g, 'alarm_clock', ax, ay, 2, false, 1);
+    /* 자명종 울림 표시 (좌우로 퍼지는 도트 · 진동선) */
+    for (var sside = -1; sside <= 1; sside += 2) {
+      for (var ri = 0; ri < 3; ri++) {
+        if ((Math.floor(t * 14) + ri + (sside > 0 ? 1 : 0)) % 2 === 0) {
+          epx(g, ax + sside * (16 + ri * 4), ay - 6 + ri * 4, 2, 2, '#e0455f');
+          epx(g, ax + sside * (14 + ri * 4), ay - 2 + ri * 3, 1, 1, '#ff8b9c');
+        }
+      }
+    }
+    var nAge = (t * 1.3) % 1;
+    endSpr(g, 'ico_note', ax + 15, ay - 12 - nAge * 8, 1, false, clamp(1 - nAge, 0, 1));
+    var nAge2 = ((t * 1.3) + 0.5) % 1;
+    endSpr(g, 'ico_note', ax - 15, ay - 10 - nAge2 * 8, 1, true, clamp(1 - nAge2, 0, 1));
+
+    /* 캐릭터 — 비장하게 앞치마를 매는 중 */
+    var tieStart = 0.8, tieEnd = 1.5;
+    var bounce = 0;
+    if (t >= 0.9 && t < 1.35) bounce = Math.round(Math.abs(Math.sin((t - 0.9) * 14)) * 2);
+    else if (t >= tieEnd) bounce = Math.round(Math.abs(Math.sin(t * 6)) * 1);
+    var cx = 76, cy = 48 - bounce;
+    epx(g, cx - 10, 60, 20, 2, 'rgba(74,47,34,0.22)');
+    endSpr(g, endCharSpr(), cx, cy, 2, false, 1);
+
+    if (t < tieStart) {
+      /* 앞치마를 양손으로 펼쳐 드는 단계 */
+      var flap = Math.round(Math.sin(t * 15) * 1);
+      var topY = cy - 26 + flap;
+      epx(g, cx - 9, topY - 1, 18, 16, '#4a2f22');
+      epx(g, cx - 8, topY, 16, 14, '#fffaf1');
+      epx(g, cx - 8, topY + 5, 16, 1, '#e6d3bf');
+      epx(g, cx - 3, topY - 3, 1, 3, '#fffaf1');
+      epx(g, cx + 2, topY - 3, 1, 3, '#fffaf1');
+      epx(g, cx - 2, topY + 12, 4, 2, '#ff8fb0');
+    } else if (t < tieEnd) {
+      /* 앞치마가 몸에 내려와 매는 단계 */
+      var p = clamp((t - tieStart) / (tieEnd - tieStart), 0, 1);
+      var slide = Math.round((1 - p) * 14);
+      drawEndApron(g, cx, cy - slide, false);
+      if (p > 0.55) drawEndApron(g, cx, cy, false);
+      if (p < 0.55) {
+        epx(g, cx - 9, cy - 22 - slide, 18, 15, '#4a2f22');
+        epx(g, cx - 8, cy - 21 - slide, 16, 13, '#fffaf1');
+        epx(g, cx - 8, cy - 16 - slide, 16, 1, '#e6d3bf');
+      }
+    } else {
+      /* 앞치마 완성 — 비장한 확정 포즈 */
+      drawEndApron(g, cx, cy, true);
+      /* 매듭 반짝임 */
+      var bt = t - tieEnd;
+      if (bt < 0.4) {
+        var bs = Math.floor((bt / 0.4) * 3);
+        epx(g, cx + 7 + bs * 2, cy + 2 - bs, 2, 2, '#fff6c0');
+        epx(g, cx - 9 - bs, cy + 3 + bs, 1, 1, '#ff8fb0');
+      }
+      /* 각오의 느낌표 (도트) */
+      var ex = cx + 14, ey = cy - 17;
+      epx(g, ex, ey, 2, 6, '#ff5f8d');
+      epx(g, ex, ey + 8, 2, 2, '#ff5f8d');
+      if (Math.floor(t * 8) % 2 === 0) epx(g, ex - 4, ey - 2, 1, 1, '#ffd257');
+    }
+    g.setTransform(1, 0, 0, 1, 0, 0);
+  }
+
+  /* 캐릭터 몸 위에 덧입히는 도트 앞치마 (흰 천 + 분홍 리본) */
+  function drawEndApron(g, cx, cy, tied) {
+    /* 어깨끈 */
+    epx(g, cx - 3, cy - 3, 1, 4, '#fffaf1');
+    epx(g, cx + 2, cy - 3, 1, 4, '#fffaf1');
+    /* 가슴 덮개 */
+    epx(g, cx - 4, cy + 1, 8, 5, '#b98f6e');
+    epx(g, cx - 3, cy + 2, 6, 3, '#fffaf1');
+    /* 허리 · 스커트 */
+    epx(g, cx - 6, cy + 5, 12, 1, '#b98f6e');
+    epx(g, cx - 6, cy + 6, 12, 7, '#b98f6e');
+    epx(g, cx - 5, cy + 6, 10, 6, '#fffaf1');
+    epx(g, cx - 5, cy + 9, 10, 1, '#e6d3bf');
+    if (tied) {
+      /* 옆에서 묶인 분홍 리본 */
+      epx(g, cx + 5, cy + 5, 2, 3, '#ff8fb0');
+      epx(g, cx + 7, cy + 4, 3, 2, '#ffd0de');
+      epx(g, cx + 7, cy + 7, 3, 2, '#ffd0de');
+      epx(g, cx + 5, cy + 6, 1, 1, '#e0455f');
+    }
+  }
+
+  function renderEnding() {
+    if (G.mode !== 'ending') return;
+    if (END.stage === 2) drawEndingCut2(END.t);
+    else if (END.stage === 3) drawEndingCut3(END.t);
   }
 
   /* ═══════════ HUD ═══════════ */
@@ -2115,6 +2718,14 @@
       }
       return;
     }
+    /* v2.4 클리어 엔딩: 클릭과 같은 역할 — 1단계 도장 넘기기 · 3단계 컷신 건너뛰기 */
+    if (G.mode === 'ending') {
+      if (k === ' ' || k === 'Spacebar' || k === 'Enter') {
+        if (e.preventDefault) e.preventDefault();
+        advanceEnding();
+      }
+      return;
+    }
     if (k === ' ' || k === 'Spacebar') {
       e.preventDefault();
       if (G.mode === 'over') finishOver();
@@ -2236,6 +2847,13 @@
   function update(dt) {
     G.frame++;
     G.t += dt;
+
+    /* v2.4: 한 판 30분(1800초)에 도달하면 게임오버 대신 30분 완주 클리어 엔딩 */
+    if (G.t >= RUN_LIMIT_SEC) {
+      G.t = RUN_LIMIT_SEC;
+      startEnding();
+      return;
+    }
 
     /* 플레이어 이동 */
     var dir = keyDir();
@@ -2853,6 +3471,15 @@
 
   function drawBoss() {
     if (!boss) return;
+    /* v2.4 1단계: 배고픈 대장도 멈춰서 꿀잠 */
+    if (G.mode === 'ending' && END.stage === 1) {
+      var bx0 = Math.round(boss.x), by0 = Math.round(boss.y);
+      drawShadow(bx0, by0 + 14, 26, 0.22);
+      drawSpr(boss.spr, bx0, by0, 2, boss.flip, 1);
+      drawSpr('crown', bx0, by0 - 18, 1, false, 1);
+      zzz(bx0 + 14, by0 - 18, END.t + 0.4);
+      return;
+    }
     if (boss.state === 'walk') {
       var bob = Math.sin(boss.bob) > 0.35 ? -1 : 0;
       var bsx = Math.round(boss.x - G.camX) + Math.round(G.camX);
@@ -2994,7 +3621,7 @@
   /* 화면 흔들림 없이, 캐릭터 주변에 계속 도는 빛의 파동으로 오라 범위를 보여 준다 */
   function drawAura() {
     if (!player) return;
-    if (G.mode === 'title' || G.mode === 'result' || G.mode === 'over') return;
+    if (G.mode === 'title' || G.mode === 'result' || G.mode === 'over' || G.mode === 'ending') return;
     var R = potatoRadius();
     if (R <= 0) return;
     var t = G.t;
@@ -3128,6 +3755,15 @@
     /* 게임오버 연출 (돼냥이가 친구들 위로) */
     if (G.mode === 'over') drawOverScene(camX, camY);
 
+    /* v2.4 1단계: 멈춘 판 위로 도장 연출 — 살짝 어둡게 + 피어오르는 도트 하트 */
+    if (G.mode === 'ending' && END.stage === 1) {
+      ctx.globalAlpha = 0.28;
+      ctx.fillStyle = THEME.dim;
+      ctx.fillRect(camX - VW / 2 - 8, camY - VH / 2 - 8, VW + 16, VH + 16);
+      ctx.globalAlpha = 1;
+      drawEndingHeartsWorld();
+    }
+
     drawTexts();
 
     /* 화면 공간으로 돌아와 화면 밖 보상 화살표와 미니맵을 그린다 */
@@ -3139,6 +3775,17 @@
 
   function drawEnemiesSingle(e) {
     var spr = e.spr;
+    /* v2.4 1단계: 친구들이 멈추고 기분 좋게 낮잠(zZ) — 하트는 필드 위로 피어오른다 */
+    if (G.mode === 'ending' && END.stage === 1) {
+      var camXe = Math.round(G.camX), camYe = Math.round(G.camY);
+      var exe = camXe + Math.round(e.x - G.camX);
+      var eye = camYe + Math.round(e.y - G.camY);
+      var sleepName = (SPR[e.spr + '_sleep']) ? (e.spr + '_sleep') : e.spr;
+      drawShadow(exe, eye + 5, 10, 0.18);
+      drawSpr(sleepName, exe, eye - 2, 1, e.flip, 1);
+      zzz(exe, eye - 6, END.t + (e.seed || 0) * 0.05);
+      return;
+    }
     /* 이중 반올림 방지: 카메라 기준 상대 좌표를 한 번만 반올림해 도트 지글거림 차단 */
     var camXi = Math.round(G.camX), camYi = Math.round(G.camY);
     var ex = camXi + Math.round(e.x - G.camX);
@@ -3309,7 +3956,7 @@
   }
 
   function drawRewardArrow() {
-    var r = rewardTarget();
+    var r = (G.mode === 'ending') ? null : rewardTarget();
     var hw = VW / 2 - 12, hh = VH / 2 - 20;
     var dx = 0, dy = 0, inside = false;
     if (r) {
@@ -3528,10 +4175,13 @@
       updateChest(dt);
     } else if (G.mode === 'over') {
       updateOver(dt);
+    } else if (G.mode === 'ending') {
+      updateEnding(dt);
     }
 
     syncMapDock(false);
     render();
+    if (G.mode === 'ending') renderEnding();
     requestAnimationFrame(frame);
   }
 
@@ -4153,6 +4803,18 @@
     var skip = $('skipBtn');
     if (skip) skip.addEventListener('click', function () { finishOver(); });
 
+    /* v2.4 클리어 엔딩 — 1단계 도장 클릭으로 즉시 2단계 · '다음 날로' 버튼 · 3단계 클릭 스킵 */
+    var ending1El = $('ending1');
+    if (ending1El) ending1El.addEventListener('click', function () { advanceEnding(); });
+    var nextDayBtn = $('nextDayBtn');
+    if (nextDayBtn) nextDayBtn.addEventListener('click', function (e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      sfx('uiPop');
+      goEndingStage3();
+    });
+    var ending3El = $('ending3');
+    if (ending3El) ending3El.addEventListener('click', function () { advanceEnding(); });
+
     var pauseBtn = $('pauseBtn');
     if (pauseBtn) pauseBtn.addEventListener('click', function (e) { e.stopPropagation(); togglePause(); });
 
@@ -4564,7 +5226,68 @@
     pokeShopNpc: pokeShopNpc,
     sfxState: function () { return { on: sfxOn, vol: sfxVol }; },
     setSfxVolume: setSfxVolume,
-    toggleSfx: toggleSfx
+    toggleSfx: toggleSfx,
+    /* v2.4 30분 완주 클리어 엔딩 검증용 */
+    setTime: function (sec) {
+      if (!player) return false;
+      G.t = clamp(Number(sec) || 0, 0, RUN_LIMIT_SEC);
+      hudCache.t = -1;
+      syncHud(true);
+      if ($('timer')) $('timer').textContent = fmtTime(G.t);
+      return G.t;
+    },
+    triggerEnding: function () {
+      if (G.mode !== 'playing') return false;
+      G.t = RUN_LIMIT_SEC;
+      return startEnding();
+    },
+    endingState: function () {
+      var slept = 0;
+      for (var i = 0; i < enemies.length; i++) {
+        if (enemies[i].state === 'happy' && enemies[i].pose === 'sleep') slept++;
+      }
+      return {
+        mode: G.mode,
+        stage: END.stage,
+        t: Math.round(END.t * 1000) / 1000,
+        total: Math.round(END.total * 1000) / 1000,
+        timer: $('timer') ? $('timer').textContent : '',
+        hudHidden: $('hud') ? !!$('hud').hidden : null,
+        enemies: enemies.length,
+        sleeping: slept,
+        hearts: END.hearts.length,
+        settled: !!G.settled,
+        settle: G.settleInfo,
+        coins: meta.coins,
+        fullness: { cat: meta.fullness.cat, dog: meta.fullness.dog },
+        e1Hidden: $('ending1') ? !!$('ending1').hidden : null,
+        e2Hidden: $('ending2') ? !!$('ending2').hidden : null,
+        e3Hidden: $('ending3') ? !!$('ending3').hidden : null,
+        stamp: $('endingStamp') ? $('endingStamp').textContent.trim() : '',
+        end2: {
+          time: $('end2Time') ? $('end2Time').textContent : '',
+          fed: $('end2Fed') ? $('end2Fed').textContent : '',
+          boss: $('end2Boss') ? $('end2Boss').textContent : '',
+          earn: $('end2Earn') ? $('end2Earn').textContent : '',
+          have: $('end2Have') ? $('end2Have').textContent : '',
+          detail: $('end2Detail') ? $('end2Detail').textContent : '',
+          full: $('end2Full') ? $('end2Full').textContent : ''
+        },
+        end3Line: $('end3Line') ? $('end3Line').textContent : '',
+        best: { time: loadNum(KEY.bestTime, 0), fed: loadNum(KEY.bestFed, 0), score: loadNum(KEY.bestScore, 0) },
+        runLimitSec: RUN_LIMIT_SEC,
+        clearBonus: CLEAR_BONUS_COINS
+      };
+    },
+    setEndingTime: function (t) {
+      if (G.mode !== 'ending') return false;
+      END.t = Math.max(0, Number(t) || 0);
+      renderEnding();
+      return END.t;
+    },
+    nextDay: function () { return goEndingStage3(); },
+    advanceEnding: advanceEnding,
+    finishEnding: finishEnding
   };
 
   if (document.readyState === 'loading') {

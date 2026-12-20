@@ -2249,3 +2249,183 @@ canvas#game {
   animation: care-pop 0.72s ease-out forwards;
   pointer-events: none;
 }
+
+/* ═════════════════════════════════════════════
+   v2.4 — 30분 완주 클리어 엔딩 (3단계 컷신)
+   ═════════════════════════════════════════════ */
+.ending-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  padding-bottom: calc(14px + var(--safe-b));
+  overflow-y: auto;
+}
+.ending-overlay[hidden] { display: none; }
+
+/* ── 1단계: 도장 쾅! ── */
+.ending1 { pointer-events: auto; cursor: pointer; }
+.ending1-dim {
+  position: absolute;
+  inset: 0;
+  background: rgba(74, 47, 34, 0.36);
+}
+.ending-stamp {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 16px 12px;
+  font-family: var(--font-pixel);
+  font-size: 22px;
+  line-height: 1.28;
+  letter-spacing: 1px;
+  text-align: center;
+  color: #e0455f;
+  background:
+    linear-gradient(rgba(255, 246, 232, 0.92), rgba(255, 246, 232, 0.92)) padding-box,
+    repeating-linear-gradient(45deg, #e0455f 0 6px, transparent 6px 12px) border-box;
+  border: 5px solid #e0455f;
+  border-radius: 10px;
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 246, 232, 0.92),
+    inset 0 0 0 4px rgba(224, 69, 95, 0.55),
+    0 5px 0 rgba(74, 47, 34, 0.35);
+  text-shadow: 1px 1px 0 #ffd6e2;
+  opacity: 0;
+  transform: scale(3.4) rotate(-16deg);
+  white-space: nowrap;
+}
+.ending-stamp .stamp-ico { width: 22px; height: 20px; }
+.ending1.is-slam .ending-stamp {
+  animation: stamp-slam 0.56s cubic-bezier(0.2, 1.35, 0.4, 1) both;
+}
+.ending1.is-slam .ending1-dim {
+  animation: stamp-shake 0.42s steps(2, end) 1;
+}
+.ending1-hint {
+  position: relative;
+  margin-top: 20px;
+  font-size: 10px;
+  letter-spacing: 1px;
+  color: #fff6e8;
+  opacity: 0;
+  text-shadow: 0 1px 0 rgba(74, 47, 34, 0.7);
+}
+.ending1.is-slam .ending1-hint {
+  animation: end-fade-in 0.4s ease-out 0.6s both;
+}
+
+@keyframes stamp-slam {
+  0% { transform: scale(3.4) rotate(-16deg); opacity: 0; }
+  42% { transform: scale(0.86) rotate(-6deg); opacity: 1; }
+  60% { transform: scale(1.08) rotate(-6deg); opacity: 1; }
+  78% { transform: scale(0.96) rotate(-6deg); opacity: 1; }
+  100% { transform: scale(1) rotate(-6deg); opacity: 1; }
+}
+@keyframes stamp-shake {
+  0% { transform: translate(-4px, 3px); }
+  25% { transform: translate(4px, -3px); }
+  50% { transform: translate(-3px, -2px); }
+  75% { transform: translate(3px, 2px); }
+  100% { transform: translate(0, 0); }
+}
+@keyframes end-fade-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ── 2단계: 노을 칼퇴근 컷신 + 정산창 ── */
+.ending-screen { z-index: 15; }
+.ending-panel {
+  max-width: 392px;
+  text-align: center;
+  padding: 13px 13px 16px;
+}
+.ending-screen.is-in .ending-panel,
+.ending3.is-in .ending-panel {
+  animation: end-panel-pop 0.34s steps(4, end) both;
+}
+@keyframes end-panel-pop {
+  0% { transform: scale(0.92) translateY(10px); opacity: 0; }
+  100% { transform: none; opacity: 1; }
+}
+.end-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  margin-bottom: 7px;
+}
+.end-kicker {
+  display: inline-block;
+  font-size: 10px;
+  letter-spacing: 1px;
+  color: #fff6f9;
+  background: var(--pink-deep);
+  border: 2px solid var(--line);
+  border-radius: 4px;
+  padding: 3px 8px 2px;
+}
+.end-title {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--pink-deep);
+}
+.ending-cut {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  height: auto;
+  margin: 0 auto 8px;
+  border: 3px solid var(--line);
+  border-radius: 6px;
+  background: #2c2050;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+  box-shadow: 0 3px 0 var(--shadow);
+}
+.end-stats { margin: 4px 0 8px; }
+.end-coins { margin-bottom: 10px; }
+.end-next { margin-top: 2px; }
+
+/* ── 3단계: 다음 날 출근 엔딩 ── */
+.ending3 {
+  z-index: 16;
+  background: rgba(74, 47, 34, 0.58);
+  cursor: pointer;
+}
+.end3-panel {
+  max-width: 372px;
+  padding: 12px 12px 13px;
+  background: #fff9e8;
+  border-color: #4a2f22;
+}
+.end3-panel .ending-cut { background: #a8dcff; }
+.end3-line {
+  font-size: 14px;
+  letter-spacing: 0.5px;
+  color: var(--ink);
+  margin-top: 2px;
+}
+.end3-sub {
+  font-size: 10px;
+  color: var(--ink-soft);
+  margin-top: 4px;
+}
+.end3-skip {
+  font-size: 9px;
+  color: var(--ink-soft);
+  opacity: 0.8;
+  margin-top: 7px;
+}
+@media (max-width: 380px) {
+  .ending-stamp { font-size: 18px; padding: 11px 12px 9px; gap: 6px; }
+  .end-title { font-size: 17px; }
+  .end3-line { font-size: 12px; }
+}
