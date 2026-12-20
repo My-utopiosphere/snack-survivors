@@ -219,14 +219,19 @@ canvas#game {
 
 .icon-btn {
   pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 30px;
   font-family: var(--font-pixel);
   font-size: 12px;
-  line-height: 1;
+  line-height: 0;
   color: var(--ink);
   background: var(--panel);
   border: 2px solid var(--line);
   border-radius: 5px;
-  padding: 6px 7px 5px;
+  padding: 4px 5px;
   box-shadow: 0 3px 0 var(--shadow);
   cursor: pointer;
 }
@@ -432,6 +437,9 @@ canvas#game {
 .boss-warn[hidden] { display: none; }
 
 .bw-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 15px;
   color: #fff5f9;
   background: var(--pink-deep);
@@ -755,7 +763,10 @@ canvas#game {
 .big-btn,
 .ghost-btn,
 .end-btn {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   width: 100%;
   font-family: var(--font-pixel);
   font-size: 17px;
@@ -827,6 +838,10 @@ canvas#game {
 .speed-seg {
   flex: 1 1 0;
   min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
   font-family: var(--font-pixel);
   font-size: 11px;
   line-height: 1;
@@ -862,7 +877,13 @@ canvas#game {
 
 .sound-btn {
   flex: 0 0 auto;
-  min-width: 108px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 112px;
+  min-width: 112px;
+  height: 32px;
   font-family: var(--font-pixel);
   font-size: 12px;
   line-height: 1;
@@ -870,7 +891,7 @@ canvas#game {
   background: var(--cream-deep);
   border: 2px solid var(--line);
   border-radius: 5px;
-  padding: 8px 8px 7px;
+  padding: 4px 4px 3px;
   box-shadow: 0 3px 0 var(--line);
   cursor: pointer;
   white-space: nowrap;
@@ -889,15 +910,20 @@ canvas#game {
 }
 
 .vol-k {
-  flex: 0 0 auto;
+  /* '음악'(2글자) / '효과음'(3글자) 라벨 폭이 달라도 게이지 시작 위치가 같도록
+     '효과음' 기준 고정 폭(3em)에 가운데 정렬 */
+  flex: 0 0 3em;
+  display: inline-block;
+  width: 3em;
+  text-align: center;
   font-size: 10px;
   color: var(--ink-soft);
   white-space: nowrap;
 }
 
 .vol-num {
-  flex: 0 0 auto;
-  min-width: 32px;
+  flex: 0 0 34px;
+  width: 34px;
   text-align: right;
   font-size: 10px;
   color: var(--ink-soft);
@@ -1292,6 +1318,10 @@ canvas#game {
 /* 누르면 1× → 1.5× → 2× → 3× → 1× 순환 (최대 3배속) */
 .speed-toggle {
   pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
   font-family: var(--font-pixel);
   font-size: 11px;
   line-height: 1;
@@ -1350,9 +1380,12 @@ canvas#game {
 
 .map-toggle {
   pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-family: var(--font-pixel);
   font-size: 13px;
-  line-height: 1;
+  line-height: 0;
   width: 30px;
   height: 30px;
   padding: 0;
@@ -1379,6 +1412,9 @@ canvas#game {
   right: 12px;
   bottom: calc(16px + var(--safe-b));
   z-index: 12;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-family: var(--font-pixel);
   font-size: 13px;
   color: var(--ink);
@@ -1540,10 +1576,14 @@ canvas#game {
 }
 
 .title-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   font-family: var(--font-pixel);
   font-size: 13px;
   line-height: 1;
-  padding: 9px 4px 8px;
+  padding: 7px 4px 6px;
   color: var(--ink-soft);
   background: transparent;
   border: 2px solid transparent;
@@ -1629,7 +1669,13 @@ canvas#game {
 }
 
 .lock-overlay[hidden] { display: none; }
-.lock-ico { font-size: 20px; line-height: 1; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35); }
+.lock-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.35));
+}
 .lock-msg { font-size: 9px; line-height: 1.2; }
 
 .lock-btn {
@@ -1727,10 +1773,10 @@ canvas#game {
 }
 
 .care-card.is-happy .care-preview-wrap::after {
-  content: '+1 ♥';
+  content: '+1';
   position: absolute;
   top: 2px;
-  right: 3px;
+  right: 19px;
   z-index: 3;
   font-size: 11px;
   color: var(--pink-deep);
@@ -1943,7 +1989,9 @@ canvas#game {
 }
 
 .shop-bubble-name {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 4px;
   margin-bottom: 4px;
   font-size: 9px;
   line-height: 1;
@@ -2140,6 +2188,36 @@ canvas#game {
 @media (max-width: 380px) {
   .full-gauge-lg { gap: 2px; }
   .title-tab { letter-spacing: 0; }
-  .sound-btn { min-width: 96px; font-size: 11px; }
+  .sound-btn { width: 96px; min-width: 96px; font-size: 11px; }
 }
 
+
+
+/* ── v2.3: 도트 UI 아이콘 (이모지 대체) ──────── */
+.dot-ico {
+  display: block;
+  flex: 0 0 auto;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+  -ms-interpolation-mode: nearest-neighbor;
+  pointer-events: none;
+}
+
+.dot-ico[hidden] { display: none; }
+
+/* 잠금 표시: 배속 버튼·조각 안의 작은 자물쇠 (15px = DPR2에서 스프라이트 1px당 3px) */
+.speed-toggle .dot-ico,
+.speed-seg .dot-ico { width: 12px; height: 15px; }
+
+/* 돌보기 사료 주기 +1 옆에 뜨는 도트 하트 */
+.care-preview-wrap canvas.care-heart {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  z-index: 3;
+  width: 14px;
+  height: 12px;
+  filter: drop-shadow(0 1px 0 var(--panel));
+  animation: care-pop 0.72s ease-out forwards;
+  pointer-events: none;
+}

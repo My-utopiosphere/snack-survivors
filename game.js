@@ -267,13 +267,16 @@
     bgmVol = clamp(v, 0, 1);
     saveNum(KEY.bgmVol, Math.round(bgmVol * 100));
     bgmApply();
+    updateBgmUi();   /* v2.3: 끄지 않아도 퍼센트 숫자가 슬라이더 움직임에 즉시 갱신 */
   }
 
   function updateBgmUi() {
     var b = $('bgmToggleBtn');
     if (b) {
-      b.textContent = bgmOn ? '🎵 음악 켜짐' : '🎵 음악 꺼짐';
+      var t = $('bgmToggleText');
+      if (t) t.textContent = bgmOn ? '음악 켜짐' : '음악 꺼짐';
       b.classList.toggle('is-off', !bgmOn);
+      b.setAttribute('aria-pressed', bgmOn ? 'true' : 'false');
     }
     var s = $('bgmVol');
     if (s) s.value = String(Math.round(bgmVol * 100));
@@ -304,8 +307,10 @@
   function updateSfxUi() {
     var b = $('sfxToggleBtn');
     if (b) {
-      b.textContent = sfxOn ? '🔔 효과음 켜짐' : '🔔 효과음 꺼짐';
+      var t = $('sfxToggleText');
+      if (t) t.textContent = sfxOn ? '효과음 켜짐' : '효과음 꺼짐';
       b.classList.toggle('is-off', !sfxOn);
+      b.setAttribute('aria-pressed', sfxOn ? 'true' : 'false');
     }
     var s = $('sfxVol');
     if (s) s.value = String(Math.round(sfxVol * 100));
@@ -324,7 +329,10 @@
     if (locked) { gameSpeed = 1; speedIdx = 0; }   /* 미구매 상태: 1× 고정 */
     var b = $('speedBtn');
     if (b) {
-      b.textContent = locked ? '1×🔒' : speedLabel(gameSpeed);
+      var bt = $('speedBtnText');
+      if (bt) bt.textContent = locked ? '1×' : speedLabel(gameSpeed);
+      var bl = $('speedBtnLock');
+      if (bl) bl.hidden = !locked;
       b.classList.toggle('is-fast', !locked && gameSpeed > 1);
       b.classList.toggle('is-locked', locked);
       b.setAttribute('aria-label', locked ? '게임 배속 잠금 — 상점에서 해금 가능' : ('게임 배속 바꾸기 (지금 ' + speedLabel(gameSpeed) + ')'));
@@ -338,14 +346,17 @@
       var on = locked ? isOne : (Math.abs(v - gameSpeed) < 0.001);
       segs[i].classList.toggle('is-on', on);
       segs[i].classList.toggle('is-locked', segLocked);
-      segs[i].textContent = segLocked ? (speedLabel(v) + '🔒') : speedLabel(v);
+      var st = segs[i].querySelector('span');
+      if (st) st.textContent = speedLabel(v);
+      var sl = segs[i].querySelector('canvas.seg-lock');
+      if (sl) sl.hidden = !segLocked;
       segs[i].setAttribute('aria-pressed', on ? 'true' : 'false');
       segs[i].setAttribute('aria-label', segLocked ? (speedLabel(v) + ' 잠금 — 상점에서 해금 가능') : ('게임 배속 ' + speedLabel(v)));
     }
   }
 
   function setSpeedIndex(i) {
-    if (speedLocked()) { toast('상점에서 해금 가능! 🛒'); return; }
+    if (speedLocked()) { toast('상점에서 해금 가능!'); return; }
     speedIdx = ((i % SPEEDS.length) + SPEEDS.length) % SPEEDS.length;
     gameSpeed = SPEEDS[speedIdx];
     updateSpeedUi();
@@ -353,7 +364,7 @@
   }
 
   function setSpeed(mul) {
-    if (speedLocked()) { toast('상점에서 해금 가능! 🛒'); return; }
+    if (speedLocked()) { toast('상점에서 해금 가능!'); return; }
     var idx = SPEEDS.indexOf(Number(mul));
     if (idx < 0) return;   /* 목록에 없는 배속은 무시 (최대 3배속) */
     setSpeedIndex(idx);
@@ -1285,7 +1296,7 @@
     clearInput();
     drawChestModalIcon();
     if ($('chestSub')) $('chestSub').textContent = '보너스 간식 ' + count + '개 추첨 중...';
-    if ($('chestBtn')) $('chestBtn').textContent = '바로 열기 ▶';
+    if ($('chestBtnText')) $('chestBtnText').textContent = '바로 열기';
     renderChestItems(chestState.rewards, false);
     if ($('chestScreen')) $('chestScreen').hidden = false;
     syncHud(true);
@@ -1311,7 +1322,7 @@
       }
     }
     if ($('chestSub')) $('chestSub').textContent = '체력 +20 · 보너스 ' + chestState.rewards.length + '종 획득!';
-    if ($('chestBtn')) $('chestBtn').textContent = '받기 ▶';
+    if ($('chestBtnText')) $('chestBtnText').textContent = '받기';
     sfx('bossdown');
     syncHud(true);
   }
@@ -2137,7 +2148,11 @@
   }
   function updateMuteBtn() {
     var b = $('muteBtn');
-    if (b) b.textContent = muted ? '🔇' : '🔊';
+    if (!b) return;
+    var c = b.querySelector('canvas.dot-ico');
+    if (c) setDotIcon(c, muted ? 'speaker_off' : 'speaker_on');
+    b.setAttribute('aria-label', muted ? '소리 켜기' : '소리 끄기');
+    b.setAttribute('title', muted ? '소리 켜기' : '소리 끄기');
   }
 
   /* ═══════════ 업데이트 ═══════════ */
@@ -3137,7 +3152,8 @@
     if (b) {
       b.classList.toggle('is-locked', locked);
       b.classList.toggle('is-off', !locked && !mapOn);
-      b.textContent = locked ? '🔒' : '🗺';
+      var mc = b.querySelector('canvas.dot-ico');
+      if (mc) setDotIcon(mc, locked ? 'lock' : 'map');
       b.setAttribute('aria-pressed', locked ? 'false' : (mapOn ? 'true' : 'false'));
       b.setAttribute('aria-label', locked ? '미니맵 잠금 — 상점에서 해금 가능' : '미니맵 표시/숨기기');
       b.setAttribute('title', locked ? '미니맵 잠금 (상점에서 해금 가능)' : '미니맵');
@@ -3145,7 +3161,7 @@
   }
 
   function toggleMap() {
-    if (mapLocked()) { toast('상점에서 해금 가능! 🗺'); return; }
+    if (mapLocked()) { toast('상점에서 해금 가능!'); return; }
     mapOn = !mapOn;
     saveStr(KEY.map, mapOn ? '1' : '0');
     syncMapDock(true);
@@ -3458,6 +3474,36 @@
     toastTimer = setTimeout(function () { el.hidden = true; }, 2400);
   }
 
+  /* ── v2.3: 도트 UI 아이콘 — data-ico 이름의 SPR.ico_* 스프라이트를 캔버스에 선명하게 ── */
+  var DOT_ICO_SCALE = 2;   /* 스프라이트 1픽셀 → 캔버스 2픽셀 (CSS display = 2배) */
+
+  function paintDotIcon(c) {
+    if (!c) return;
+    var name = c.getAttribute('data-ico');
+    var s = SPR['ico_' + name];
+    if (!s) return;
+    var sc = Number(c.getAttribute('data-scale')) || DOT_ICO_SCALE;
+    if (sc < 1) sc = DOT_ICO_SCALE;
+    c.width = s.w * sc;
+    c.height = s.h * sc;
+    var g = c.getContext('2d');
+    if (!g) return;
+    g.imageSmoothingEnabled = false;
+    g.clearRect(0, 0, c.width, c.height);
+    g.drawImage(s.canvas, 0, 0, s.w, s.h, 0, 0, s.w * sc, s.h * sc);
+  }
+
+  function setDotIcon(c, name) {
+    if (!c) return;
+    c.setAttribute('data-ico', name);
+    paintDotIcon(c);
+  }
+
+  function paintDotIcons() {
+    var list = document.querySelectorAll('canvas.dot-ico');
+    for (var i = 0; i < list.length; i++) paintDotIcon(list[i]);
+  }
+
   /* 발바닥 코인 도트 스프라이트를 코인 칸 캔버스에 선명하게 그린다 */
   function paintCoinCanvases() {
     var list = document.querySelectorAll('canvas[data-coin]');
@@ -3647,7 +3693,7 @@
       card.setAttribute('aria-pressed', sel ? 'true' : 'false');
       var badge = card.querySelector('[data-shop-badge="' + id + '"]');
       if (badge) {
-        badge.textContent = owned ? '보유 중 ✓' : (poor ? '코인 부족' : '구매');
+        badge.textContent = owned ? '보유 중' : (poor ? '코인 부족' : '구매');
         badge.classList.toggle('is-owned', owned);
         badge.classList.toggle('is-poor', poor);
       }
@@ -3708,7 +3754,7 @@
     syncMapDock(true);
     updateMetaUi();
     renderShop();
-    toast(item.name + ' 구매 완료! 🎉');
+    toast(item.name + ' 구매 완료!');
     return true;
   }
 
@@ -3738,15 +3784,30 @@
     renderShop();
   }
 
-  /* 사료 주기 도트 반응 (콩콩 뛰기 + '+1 ♥') */
+  /* 사료 주기 도트 반응 (콩콩 뛰기 + '+1' + 도트 하트) */
   function reactCareChar(ch) {
     var cards = document.querySelectorAll('.care-card[data-char="' + ch + '"]');
     for (var i = 0; i < cards.length; i++) {
       (function (card) {
         card.classList.remove('is-happy');
         void card.offsetWidth;
+        var wrap = card.querySelector('.care-preview-wrap');
+        if (wrap) {
+          var old = wrap.querySelector('canvas.care-heart');
+          if (old && old.parentNode) old.parentNode.removeChild(old);
+          var hc = document.createElement('canvas');
+          hc.className = 'dot-ico care-heart';
+          hc.setAttribute('data-ico', 'heart');
+          hc.setAttribute('aria-hidden', 'true');
+          paintDotIcon(hc);
+          wrap.appendChild(hc);
+        }
         card.classList.add('is-happy');
-        setTimeout(function () { card.classList.remove('is-happy'); }, 720);
+        setTimeout(function () {
+          card.classList.remove('is-happy');
+          var h2 = card.querySelector('canvas.care-heart');
+          if (h2 && h2.parentNode) h2.parentNode.removeChild(h2);
+        }, 720);
       })(cards[i]);
     }
   }
@@ -3790,7 +3851,7 @@
     sfx('unlock');
     updateMetaUi();
     drawCharPreviews();
-    toast('시바견을 데려왔어요! 포만감 만땅으로 시작해요 🐾');
+    toast('시바견을 데려왔어요! 포만감 만땅으로 시작해요');
     return true;
   }
 
@@ -4164,6 +4225,7 @@
     resize();
     buildHearts();
     buildFullGauges();
+    paintDotIcons();
     updateMuteBtn();
     updateSpeedUi();
     bindUI();
@@ -4296,6 +4358,7 @@
     getTitleTab: function () { return titleTab; },
     getChosenChar: function () { return chosenChar; },
     paintCoinCanvases: paintCoinCanvases,
+    paintDotIcons: paintDotIcons,
     toast: toast,
     /* v2.2 상점 · 효과음 검증용 */
     getShop: function () {

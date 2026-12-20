@@ -23,8 +23,8 @@
         </div>
         <div class="hud-top-right">
           <div id="timer" class="timer">0:00</div>
-          <button id="muteBtn" class="icon-btn" aria-label="소리 켜기/끄기" title="소리">🔊</button>
-          <button id="pauseBtn" class="icon-btn" aria-label="일시정지" title="일시정지">❚❚</button>
+          <button id="muteBtn" class="icon-btn" aria-label="소리 켜기/끄기" title="소리"><canvas class="dot-ico" id="muteIco" data-ico="speaker_on" width="18" height="16" aria-hidden="true"></canvas></button>
+          <button id="pauseBtn" class="icon-btn" aria-label="일시정지" title="일시정지"><canvas class="dot-ico" id="pauseIco" data-ico="pause" width="14" height="16" aria-hidden="true"></canvas></button>
         </div>
       </div>
       <div class="hud-bottom">
@@ -41,7 +41,7 @@
     </div>
 
     <!-- ── 보스 경고 / 게이지 ── -->
-    <div id="bossWarn" class="boss-warn" hidden><span class="bw-text">⚠ 배고픈 대장 등장! ⚠</span></div>
+    <div id="bossWarn" class="boss-warn" hidden><span class="bw-text"><canvas class="dot-ico bw-ico" data-ico="warn" width="18" height="20" aria-hidden="true"></canvas><span>배고픈 대장 등장!</span><canvas class="dot-ico bw-ico" data-ico="warn" width="18" height="20" aria-hidden="true"></canvas></span></div>
     <div id="bossBarWrap" class="boss-bar-wrap" hidden>
       <div class="bb-head"><span id="bossName" class="bb-name">배고픈 대장</span><span class="bb-tag">포만감</span></div>
       <div class="bb-track"><div id="bossFill" class="bb-fill"></div></div>
@@ -66,9 +66,9 @@
 
         <!-- 탭: 플레이 / 돌보기 / 상점 -->
         <div class="title-tabs" role="tablist" aria-label="타이틀 메뉴">
-          <button id="tabPlay" class="title-tab is-on" type="button" role="tab" aria-selected="true" aria-controls="tabPanelPlay">▶ 플레이</button>
-          <button id="tabCare" class="title-tab" type="button" role="tab" aria-selected="false" aria-controls="tabPanelCare">🐾 돌보기</button>
-          <button id="tabShop" class="title-tab" type="button" role="tab" aria-selected="false" aria-controls="tabPanelShop">🛒 상점</button>
+          <button id="tabPlay" class="title-tab is-on" type="button" role="tab" aria-selected="true" aria-controls="tabPanelPlay"><canvas class="dot-ico tab-ico" data-ico="play" width="16" height="18" aria-hidden="true"></canvas><span>플레이</span></button>
+          <button id="tabCare" class="title-tab" type="button" role="tab" aria-selected="false" aria-controls="tabPanelCare"><canvas class="dot-ico tab-ico" data-ico="paw" width="20" height="18" aria-hidden="true"></canvas><span>돌보기</span></button>
+          <button id="tabShop" class="title-tab" type="button" role="tab" aria-selected="false" aria-controls="tabPanelShop"><canvas class="dot-ico tab-ico" data-ico="cart" width="20" height="20" aria-hidden="true"></canvas><span>상점</span></button>
         </div>
 
         <!-- 탭 1: 플레이 -->
@@ -86,7 +86,7 @@
               <span class="char-preview-wrap">
                 <canvas class="char-preview" data-char="dog" width="84" height="84"></canvas>
                 <span class="lock-overlay" id="dogLockOverlay">
-                  <span class="lock-ico">🔒</span>
+                  <span class="lock-ico"><canvas class="dot-ico" data-ico="lock" width="16" height="20" aria-hidden="true"></canvas></span>
                   <span class="lock-msg">잠겨 있어요</span>
                   <span class="lock-btn" id="dogUnlockPlay">100 코인으로 언락</span>
                 </span>
@@ -127,7 +127,7 @@
             </div>
           </div>
 
-          <button id="startBtn" class="big-btn" type="button">간식 들고 출발! ▶</button>
+          <button id="startBtn" class="big-btn" type="button"><span>간식 들고 출발!</span><canvas class="dot-ico btn-ico" data-ico="play" width="16" height="18" aria-hidden="true"></canvas></button>
 
           <div class="best-row">
             <span>최고 생존 <b id="bestTimeText">0:00</b></span>
@@ -154,7 +154,7 @@
               <div class="care-preview-wrap">
                 <canvas class="care-preview" data-char="dog" width="84" height="84"></canvas>
                 <span class="lock-overlay" id="careDogLock">
-                  <span class="lock-ico">🔒</span>
+                  <span class="lock-ico"><canvas class="dot-ico" data-ico="lock" width="16" height="20" aria-hidden="true"></canvas></span>
                   <span class="lock-msg">아직 없어요</span>
                 </span>
               </div>
@@ -177,7 +177,7 @@
               <span class="shop-npc-tag">턱시도 상인</span>
             </div>
             <div id="shopBubble" class="shop-bubble" role="status" aria-live="polite">
-              <span class="shop-bubble-name">🛒 상인 왈</span>
+              <span class="shop-bubble-name"><canvas class="dot-ico bub-ico" data-ico="cart" data-scale="1" width="10" height="10" aria-hidden="true"></canvas>상인 왈</span>
               <p id="shopSay" class="shop-say">이쪽일세, 이방인... 아니, 이방냥. 사업 얘기나 좀 해보는 게 어떻겠냥?</p>
             </div>
           </div>
@@ -209,7 +209,7 @@
           <div class="shop-foot">산 아이템은 바로 적용되고, 다음에 다시 와도 그대로 남아 있어요!</div>
         </div>
       </div>
-      <span class="title-version" id="titleVersion" aria-hidden="true">v2.2</span>
+      <span class="title-version" id="titleVersion" aria-hidden="true">v2.3</span>
     </div>
 
     <!-- ── 레벨업 ── -->
@@ -229,7 +229,7 @@
           <span id="chestSub" class="chest-sub">룰렛이 돌아가는 중...</span>
         </div>
         <div id="chestList" class="chest-list"></div>
-        <button id="chestBtn" class="end-btn" type="button">받기 ▶</button>
+        <button id="chestBtn" class="end-btn" type="button"><span id="chestBtnText">받기</span><canvas class="dot-ico btn-ico" data-ico="play_w" width="16" height="18" aria-hidden="true"></canvas></button>
       </div>
     </div>
 
@@ -258,7 +258,7 @@
         </div>
         <div class="res-best">최고 생존 <b id="resBest">0:00</b> · 최고 점수 <b id="resBestScore">0</b></div>
         <div class="res-btns">
-          <button id="retryBtn" class="big-btn" type="button">다시 하기 ↺</button>
+          <button id="retryBtn" class="big-btn" type="button"><span>다시 하기</span><canvas class="dot-ico btn-ico" data-ico="retry" width="18" height="18" aria-hidden="true"></canvas></button>
           <button id="changeBtn" class="ghost-btn" type="button">캐릭터 바꾸기</button>
         </div>
       </div>
@@ -269,21 +269,21 @@
       <div class="panel pause-panel">
         <div class="pause-title">잠깐 쉬는 중</div>
         <canvas id="pauseChar" class="pause-char" width="72" height="72" aria-label="지금 함께 달리는 친구"></canvas>
-        <button id="resumeBtn" class="big-btn" type="button">계속하기 ▶</button>
+        <button id="resumeBtn" class="big-btn" type="button"><span>계속하기</span><canvas class="dot-ico btn-ico" data-ico="play" width="16" height="18" aria-hidden="true"></canvas></button>
         <button id="endRunBtn" class="end-btn" type="button">여기까지만 하기</button>
         <button id="quitBtn" class="ghost-btn" type="button">기록 없이 나가기</button>
         <div class="speed-box" role="group" aria-label="게임 배속">
           <span class="speed-k">게임 배속</span>
           <div class="speed-segs">
-            <button class="speed-seg is-on" type="button" data-speed="1" aria-pressed="true">1×</button>
-            <button class="speed-seg" type="button" data-speed="1.5" aria-pressed="false">1.5×</button>
-            <button class="speed-seg" type="button" data-speed="2" aria-pressed="false">2×</button>
-            <button class="speed-seg" type="button" data-speed="3" aria-pressed="false">3×</button>
+            <button class="speed-seg is-on" type="button" data-speed="1" aria-pressed="true"><span>1×</span><canvas class="dot-ico seg-lock" data-ico="lock" width="16" height="20" aria-hidden="true" hidden></canvas></button>
+            <button class="speed-seg" type="button" data-speed="1.5" aria-pressed="false"><span>1.5×</span><canvas class="dot-ico seg-lock" data-ico="lock" width="16" height="20" aria-hidden="true" hidden></canvas></button>
+            <button class="speed-seg" type="button" data-speed="2" aria-pressed="false"><span>2×</span><canvas class="dot-ico seg-lock" data-ico="lock" width="16" height="20" aria-hidden="true" hidden></canvas></button>
+            <button class="speed-seg" type="button" data-speed="3" aria-pressed="false"><span>3×</span><canvas class="dot-ico seg-lock" data-ico="lock" width="16" height="20" aria-hidden="true" hidden></canvas></button>
           </div>
         </div>
         <div class="sound-box">
           <div class="sound-row">
-            <button id="bgmToggleBtn" class="sound-btn" type="button">🎵 음악 켜짐</button>
+            <button id="bgmToggleBtn" class="sound-btn" type="button"><canvas class="dot-ico sound-ico" data-ico="note" width="16" height="20" aria-hidden="true"></canvas><span id="bgmToggleText">음악 켜짐</span></button>
             <label class="vol-wrap">
               <span class="vol-k">음악</span>
               <input id="bgmVol" class="vol" type="range" min="0" max="100" step="5" value="45" aria-label="배경음악 음량">
@@ -291,7 +291,7 @@
             </label>
           </div>
           <div class="sound-row">
-            <button id="sfxToggleBtn" class="sound-btn" type="button">🔔 효과음 켜짐</button>
+            <button id="sfxToggleBtn" class="sound-btn" type="button"><canvas class="dot-ico sound-ico" data-ico="bell" width="16" height="18" aria-hidden="true"></canvas><span id="sfxToggleText">효과음 켜짐</span></button>
             <label class="vol-wrap">
               <span class="vol-k">효과음</span>
               <input id="sfxVol" class="vol" type="range" min="0" max="100" step="5" value="100" aria-label="효과음 음량">
@@ -303,15 +303,15 @@
       </div>
     </div>
 
-    <button id="skipBtn" class="skip-btn" type="button" hidden>건너뛰기 ▶▶</button>
+    <button id="skipBtn" class="skip-btn" type="button" hidden><span>건너뛰기</span><canvas class="dot-ico skip-ico" data-ico="ff" width="22" height="18" aria-hidden="true"></canvas></button>
     <div id="hint" class="hint" hidden>화면을 드래그해서 이동!</div>
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
     <!-- ── 미니맵 · 게임 배속 (최대 3배속) ── -->
     <div id="mapDock" class="map-dock">
       <div class="dock-btns">
-        <button id="speedBtn" class="speed-toggle" type="button" aria-label="게임 배속 바꾸기 (지금 1×)" title="게임 배속 1× (누르면 다음 배속 · T)">1×</button>
-        <button id="mapBtn" class="map-toggle is-on" type="button" aria-label="미니맵 표시/숨기기" title="미니맵" aria-pressed="true">🗺</button>
+        <button id="speedBtn" class="speed-toggle" type="button" aria-label="게임 배속 바꾸기 (지금 1×)" title="게임 배속 1× (누르면 다음 배속 · T)"><span id="speedBtnText">1×</span><canvas id="speedBtnLock" class="dot-ico speed-lock" data-ico="lock" width="16" height="20" aria-hidden="true" hidden></canvas></button>
+        <button id="mapBtn" class="map-toggle is-on" type="button" aria-label="미니맵 표시/숨기기" title="미니맵" aria-pressed="true"><canvas class="dot-ico map-ico" data-ico="map" width="18" height="18" aria-hidden="true"></canvas></button>
       </div>
       <div id="mapWrap" class="mini-map" hidden>
         <canvas id="miniMap" width="192" height="192" aria-label="미니맵"></canvas>

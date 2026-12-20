@@ -551,6 +551,199 @@
   SPR.shop_map = makeSprite(SHOP_MAP14, { D: '#5a3a2a', S: '#c9ae72', s: '#f2dfa8', e: '#e0455f', o: '#a9713f' });
   SPR.npc_merchant = makeSprite(NPC_MERCHANT, NPC_PAL);
 
+  /* ── v2.3: 시스템 이모지를 대신하는 UI 도트 아이콘 ──
+     자물쇠 · 음표 · 종 · 스피커(켜짐/꺼짐) · 지도 · 일시정지 · 경고 · 플레이 · 다시하기 · 발바닥 · 카트 · 빨리감기 · 하트 */
+  var UI_PAL = {
+    D: '#3a2233', W: '#fff4dd', L: '#fff3b0', G: '#ffd257', g: '#e0a02c',
+    P: '#ff8fb0', p: '#ff5f8d', B: '#7cc4f0', b: '#a9dcff',
+    N: '#9a86e8', n: '#cfc4ff', R: '#e0455f', S: '#f2dfa8', s: '#c9ae72',
+    C: '#ffd0de', c: '#ff9ec4'
+  };
+
+  var ICO_LOCK = [
+    '..DDDD..',
+    '.DWWWWD.',
+    '.DW..WD.',
+    '.DW..WD.',
+    'DDDDDDDD',
+    'DGGGGGGD',
+    'DGGLLGGD',
+    'DGGDDGGD',
+    'DGGGGGGD',
+    'DDDDDDDD'
+  ];
+
+  var ICO_NOTE = [
+    '......DD',
+    '.....DND',
+    '.....DND',
+    '.....DND',
+    '.....DND',
+    '..DD.DND',
+    '.DNNDDND',
+    'DNNNNDD.',
+    'DNNNDD..',
+    '.DDD....'
+  ];
+
+  var ICO_BELL = [
+    '...DD...',
+    '..DGGD..',
+    '.DGGGGD.',
+    '.DGLLGD.',
+    '.DGLLGD.',
+    'DGGLLGGD',
+    'DGGGGGGD',
+    'DDDDDDDD',
+    '...DD...'
+  ];
+
+  var ICO_SPEAKER_ON = [
+    '...DD....',
+    '..DCCD.p.',
+    '.DCCCD..p',
+    'DCCCCD.pp',
+    'DCCCCD.pp',
+    'DCCCCD.pp',
+    '.DCCCD..p',
+    '..DCCD.p.',
+    '...DD....'
+  ];
+
+  var ICO_SPEAKER_OFF = [
+    '...DD.....',
+    '..DCCD....',
+    '.DCCCD.R.R',
+    'DCCCCD..R.',
+    'DCCCCD.R.R',
+    'DCCCCD..R.',
+    '.DCCCD.R.R',
+    '..DCCD....',
+    '...DD.....'
+  ];
+
+  var ICO_MAP = [
+    '.DDDDDDD.',
+    'DSSSSSSSD',
+    'DSsssssSD',
+    'DSsR.RsSD',
+    'DSssRssSD',
+    'DSsR.RsSD',
+    'DSsssssSD',
+    'DSSSSSSSD',
+    '.DDDDDDD.'
+  ];
+
+  var ICO_PAUSE = [
+    'DD...DD',
+    'DPD.DPD',
+    'DPD.DPD',
+    'DPD.DPD',
+    'DPD.DPD',
+    'DPD.DPD',
+    'DPD.DPD',
+    'DD...DD'
+  ];
+
+  var ICO_WARN = [
+    '....D....',
+    '...DGD...',
+    '...DGD...',
+    '..DGLGD..',
+    '..DG.GD..',
+    '.DGGLGGD.',
+    '.DGGDGGD.',
+    'DGGGDGGGD',
+    'DGGGGGGGD',
+    'DDDDDDDDD'
+  ];
+
+  var ICO_PLAY = [
+    'DDD.....',
+    'DGGD....',
+    'DGGGD...',
+    'DGGGGD..',
+    'DGGGGGD.',
+    'DGGGGD..',
+    'DGGGD...',
+    'DGGD....',
+    'DDD.....'
+  ];
+
+  var ICO_RETRY = [
+    '..DDDD..D',
+    '.DBBBBDDD',
+    'DBB..DB.D',
+    'DBB...D..',
+    'DBB......',
+    'DBB.....D',
+    'DBB...DBD',
+    '.DBBBBDD.',
+    '..DDDD...'
+  ];
+
+  var ICO_PAW = [
+    '.DD.DD.DD.',
+    'DbBDbBDbBD',
+    '.DD.DD.DD.',
+    '..DDDDDD..',
+    '.DbbBLLbD.',
+    'DbbbbbbbbD',
+    'DbbbbbbbbD',
+    '.DbbbbbbD.',
+    '..DDDDDD..'
+  ];
+
+  var ICO_CART = [
+    'DD........',
+    'DCD.......',
+    'DCDDDDDDD.',
+    '.DCCCCCCCD',
+    '.DCCCCCCCD',
+    '..DCCCCCD.',
+    '..DCCCCD..',
+    '...DDDD...',
+    '..DD..DD..',
+    '..DD..DD..'
+  ];
+
+  var ICO_FF = [
+    'DD...DD....',
+    'DGD.DGD....',
+    'DGGDDGGD...',
+    'DGGGGGGGD..',
+    'DGGGGGGGGD.',
+    'DGGGGGGGD..',
+    'DGGDDGGD...',
+    'DGD.DGD....',
+    'DD...DD....'
+  ];
+
+  var ICO_HEART = [
+    '.DD.DD.',
+    'DppPppD',
+    'DpLpppD',
+    '.DpppD.',
+    '..DpD..',
+    '...D...'
+  ];
+
+  SPR.ico_lock = makeSprite(ICO_LOCK, UI_PAL);
+  SPR.ico_note = makeSprite(ICO_NOTE, UI_PAL);
+  SPR.ico_bell = makeSprite(ICO_BELL, UI_PAL);
+  SPR.ico_speaker_on = makeSprite(ICO_SPEAKER_ON, UI_PAL);
+  SPR.ico_speaker_off = makeSprite(ICO_SPEAKER_OFF, UI_PAL);
+  SPR.ico_map = makeSprite(ICO_MAP, UI_PAL);
+  SPR.ico_pause = makeSprite(ICO_PAUSE, UI_PAL);
+  SPR.ico_warn = makeSprite(ICO_WARN, UI_PAL);
+  SPR.ico_play = makeSprite(ICO_PLAY, UI_PAL);
+  SPR.ico_play_w = makeSprite(ICO_PLAY, { D: UI_PAL.D, G: '#fff4dd' });
+  SPR.ico_retry = makeSprite(ICO_RETRY, UI_PAL);
+  SPR.ico_paw = makeSprite(ICO_PAW, UI_PAL);
+  SPR.ico_cart = makeSprite(ICO_CART, UI_PAL);
+  SPR.ico_ff = makeSprite(ICO_FF, UI_PAL);
+  SPR.ico_heart = makeSprite(ICO_HEART, UI_PAL);
+
   window.SPR = SPR;
   window.SPRITE_MAKE = makeSprite;
 })();
