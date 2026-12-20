@@ -318,50 +318,259 @@
     }
   }
 
-  /* ═══════════ 배경음악 (bgm.mp3 루프) ═══════════ */
+  /* ═══════════ 배경음악 (v2.4.1: 심리스 루프 Web Audio 엔진) ═══════════
+     bgm.mp3 = 127 BPM · 49마디(784스텝 · 16분음표) = 4,083,611샘플(44.1kHz) = 92.5989초.
+       · 0~44마디는 원곡 그대로, 끝의 45~48마디는 0마디의 D 코드로 물려 들어가는 4마디
+         턴어라운드 브리지(G | A | Bm | D | G | A | Bm | A7 → D). 페이드아웃·꼬리 무음 없음.
+       · AudioContext 로 디코딩한 AudioBuffer 를 AudioBufferSourceNode(loop=true,
+         loopStart=0, loopEnd=정확한 루프 길이)로 재생해 루프 경계(마지막 샘플→첫 샘플)에
+         공백·지터가 0샘플. Web Audio 를 못 쓰면 기존 <audio id="bgm"> 로 폴백한다.
+       · bgmOn·bgmVol·muted·bgmStop()/bgmRestart()/bgmPlay()/bgmApply() 는 기존과 동일하게 동작. */
   var bgmEl = null, bgmOn = true, bgmVol = 0.45;
+  var BGM_LOOP_SAMPLES = 4083611;      /* 49마디 × 83339샘플 (정확히 정수) */
+  var BGM_LOOP_BARS = 49;
+  var BGM_STEPS_PER_BAR = 16;          /* 16분음표 스텝 */
+  var BGM_BPM = 127;
+  var BGM_LOOP_SEC = BGM_LOOP_SAMPLES / 44100;   /* 92.598888…초 */
+  var bgmBuffer = null;                /* 디코딩된 AudioBuffer */
+  var bgmRaw = null;                   /* 내려받은 bgm.mp3 ArrayBuffer */
+  var bgmRawState = 'idle';            /* idle | loading | ready | error */
+  var bgmDecodeState = 'idle';         /* idle | decoding | ready | error */
+  var bgmSource = null;                /* 재생 중인 AudioBufferSourceNode */
+  var bgmGain = null;                  /* 배경음악 전용 GainNode */
+  var bgmWantPlay = false;             /* 재생 의도(로드·디코딩 뒤 이어서 재생) */
+  var bgmPausedOffset = 0;             /* 멈춘 지점(초) — 켤 때 이어서 */
+  var bgmStartOffset = 0;
+  var bgmStartedAt = 0;
+  var bgmSrcCount = 0;                 /* 검증용: 생성한 루프 소스 수 */
+  var bgmLastStart = null;             /* 검증용: 마지막 소스 시작 기록 */
+  var bgmLoopStartSec = 0;
+  var bgmLoopEndSec = BGM_LOOP_SEC;
 
   function bgmInit() {
     bgmEl = $('bgm');
     bgmOn = loadStr(KEY.bgmOn, '1') !== '0';
     bgmVol = clamp(loadNum(KEY.bgmVol, 45) / 100, 0, 1);
     if (bgmEl) {
-      try { bgmEl.loop = true; } catch (e) { /* 무시 */ }
+      try { bgmEl.loop = true; bgmEl.muted = true; bgmEl.pause(); } catch (e) { /* 무시 */ }
     }
     bgmApply();
     updateBgmUi();
+    bgmPrefetch();   /* AudioContext 없이 먼저 내려받아 두고, 첫 사용자 제스처 때 디코딩 */
   }
 
-  /* 음소거·켜기·음량을 한 번에 오디오 엘리먼트에 반영 */
-  function bgmApply() {
-    if (!bgmEl) return;
+  function bgmUrl() {
+    if (bgmEl && bgmEl.getAttribute) {
+      var s = bgmEl.getAttribute('src');
+      if (s) return s;
+    }
+    return 'bgm.mp3';
+  }
+
+  function bgmPrefetch() {
+    if (bgmRawState !== 'idle') return;
+    if (typeof fetch !== 'function') { bgmRawState = 'error'; return; }
+    bgmRawState = 'loading';
     try {
-      bgmEl.muted = muted || !bgmOn;
-      bgmEl.volume = bgmVol;
-    } catch (e) { /* 무시 */ }
-    if ((muted || !bgmOn) && typeof bgmEl.pause === 'function') {
-      try { bgmEl.pause(); } catch (e2) { /* 무시 */ }
+      fetch(bgmUrl()).then(function (res) {
+        if (!res.ok) throw new Error('bgm ' + res.status);
+        return res.arrayBuffer();
+      }).then(function (ab) {
+        bgmRaw = ab;
+        bgmRawState = 'ready';
+        if (bgmWantPlay) {
+          if (soundOK) bgmDecode();
+          else bgmElementPlay();
+        }
+      }).catch(function () {
+        bgmRawState = 'error';
+        if (bgmWantPlay) bgmElementPlay();
+      });
+    } catch (e) { bgmRawState = 'error'; }
+  }
+
+  function bgmDecode() {
+    if (bgmDecodeState === 'decoding' || bgmDecodeState === 'ready') return;
+    if (!bgmRaw) return;
+    if (!soundOK) { bgmDecodeState = 'error'; return; }
+    var ac = ensureAudio();
+    if (!ac || !ac.decodeAudioData) { bgmDecodeState = 'error'; return; }
+    bgmDecodeState = 'decoding';
+    var ab = bgmRaw.slice(0);
+    var done = false;
+    var onOk = function (buf) {
+      if (done) return;
+      done = true;
+      if (!buf || !buf.length) { onErr(); return; }
+      bgmBuffer = buf;
+      bgmDecodeState = 'ready';
+      bgmInitLoopRange();
+      if (bgmWantPlay && !bgmSource && !muted && bgmOn) bgmStartSource(bgmPausedOffset);
+    };
+    var onErr = function () {
+      if (done) return;
+      done = true;
+      bgmDecodeState = 'error';
+      if (bgmWantPlay) bgmElementPlay();
+    };
+    try {
+      var p = ac.decodeAudioData(ab, onOk, onErr);
+      if (p && typeof p.then === 'function') p.then(onOk, onErr);
+    } catch (e) { onErr(); }
+  }
+
+  /* 루프 구간: 정확히 49마디 길이(BGM_LOOP_SEC). 디코더가 앞쪽에 무음 패딩을 덧붙인
+     브라우저라면 그만큼 loopStart 를 밀어 루프 경계에 무음이 끼지 않게 한다. */
+  function bgmInitLoopRange() {
+    var buf = bgmBuffer;
+    bgmLoopStartSec = 0;
+    bgmLoopEndSec = Math.min(buf.duration, BGM_LOOP_SEC);
+    try {
+      var sr = buf.sampleRate || 44100;
+      var dl = buf.getChannelData(0);
+      var dr = buf.numberOfChannels > 1 ? buf.getChannelData(1) : null;
+      var lim = Math.min(buf.length, Math.floor(sr * 0.05));
+      var pad = 0;
+      while (pad < lim) {
+        var v = Math.abs(dl[pad]);
+        if (dr) { var vr = Math.abs(dr[pad]); if (vr > v) v = vr; }
+        if (v > 0.004) break;
+        pad++;
+      }
+      if (pad > Math.floor(sr * 0.01)) {   /* 10ms 넘는 앞쪽 무음 패딩만 보정 */
+        bgmLoopStartSec = pad / sr;
+        bgmLoopEndSec = Math.min(buf.duration, bgmLoopStartSec + BGM_LOOP_SEC);
+      }
+    } catch (e) { /* 기본값 유지 */ }
+  }
+
+  function bgmCurrentOffset() {
+    if (!bgmSource || !audioCtx) return bgmPausedOffset;
+    var pos = bgmStartOffset + (audioCtx.currentTime - bgmStartedAt);
+    if (pos < 0) pos = 0;
+    var len = Math.max(0.001, bgmLoopEndSec - bgmLoopStartSec);
+    return pos % len;
+  }
+
+  function bgmDetachSource(stopIt) {
+    var s = bgmSource;
+    bgmSource = null;
+    if (!s) return;
+    if (stopIt) { try { s.stop(); } catch (e) { /* 이미 정지 */ } }
+    try { s.disconnect(); } catch (e2) { /* 무시 */ }
+  }
+
+  function bgmTargetGain() {
+    return (muted || !bgmOn) ? 0 : bgmVol;
+  }
+
+  function bgmEnsureGain(ac) {
+    if (bgmGain && bgmGain.context === ac) return bgmGain;
+    try {
+      bgmGain = ac.createGain();
+      bgmGain.gain.value = bgmTargetGain();
+      bgmGain.connect(ac.destination);
+    } catch (e) { bgmGain = null; }
+    return bgmGain;
+  }
+
+  /* Web Audio 루프 소스 시작 — loop=true / loopStart·loopEnd 로 샘플 단위 심리스 루프 */
+  function bgmStartSource(offsetSec) {
+    if (muted || !bgmOn) return false;
+    if (bgmDecodeState !== 'ready' || !bgmBuffer) {
+      if (bgmRawState === 'error' || bgmDecodeState === 'error' || !soundOK) { bgmElementPlay(); return false; }
+      if (bgmRawState === 'ready') bgmDecode();
+      else if (bgmRawState === 'idle') bgmPrefetch();
+      return false;
+    }
+    var ac = ensureAudio();
+    if (!ac) { bgmElementPlay(); return false; }
+    bgmDetachSource(true);
+    var g = bgmEnsureGain(ac);
+    if (!g) { bgmElementPlay(); return false; }
+    try { g.gain.value = bgmTargetGain(); } catch (e) { /* 무시 */ }
+    var src;
+    try {
+      src = ac.createBufferSource();
+      src.buffer = bgmBuffer;
+      src.loop = true;
+      src.loopStart = bgmLoopStartSec;
+      src.loopEnd = bgmLoopEndSec;
+      src.connect(g);
+      var len = Math.max(0.001, bgmLoopEndSec - bgmLoopStartSec);
+      var off = offsetSec || 0;
+      if (off < 0 || off >= len - 0.02) off = 0;
+      var when = ac.currentTime + 0.02;
+      src.start(when, bgmLoopStartSec + off);
+      bgmSource = src;
+      bgmStartOffset = off;
+      bgmStartedAt = when;
+      bgmPausedOffset = off;
+      bgmSrcCount++;
+      bgmLastStart = { when: when, offset: off, loopStart: bgmLoopStartSec, loopEnd: bgmLoopEndSec, dur: len, loop: true };
+      return true;
+    } catch (e2) {
+      try { if (src) src.disconnect(); } catch (e3) { /* 무시 */ }
+      return false;
     }
   }
 
-  function bgmPlay() {
+  /* 폴백: Web Audio 를 못 쓰는 환경에서는 기존 <audio id="bgm"> 로 재생 */
+  function bgmElementPlay() {
     if (!bgmEl || typeof bgmEl.play !== 'function') return;
     if (muted || !bgmOn) return;
     try {
+      bgmEl.muted = false;
+      bgmEl.volume = bgmVol;
       var p = bgmEl.play();
       if (p && typeof p.catch === 'function') p.catch(function () { /* 자동재생 차단—다음 탭에 재시도 */ });
     } catch (e) { /* 무시 */ }
   }
 
+  /* 음소거·켜기·음량을 한 번에 반영. 음악을 끄거나 전체 음소거하면 위치를 기억하고 멈춘다(기존 pause 와 같은 의미).
+     음량만 0으로 내린 경우(vol=0)는 소리만 0이 될 뿐 재생은 계속된다. */
+  function bgmApply() {
+    var tg = bgmTargetGain();
+    if (bgmGain) { try { bgmGain.gain.value = tg; } catch (e) { /* 무시 */ } }
+    if (bgmEl) {
+      try {
+        bgmEl.muted = muted || !bgmOn;
+        bgmEl.volume = bgmVol;
+      } catch (e1) { /* 무시 */ }
+    }
+    if (muted || !bgmOn) {
+      if (bgmSource) { bgmPausedOffset = bgmCurrentOffset(); bgmDetachSource(true); }
+      if (bgmEl && typeof bgmEl.pause === 'function') { try { bgmEl.pause(); } catch (e2) { /* 무시 */ } }
+    }
+  }
+
+  function bgmPlay() {
+    if (muted || !bgmOn) return;
+    bgmWantPlay = true;
+    if (bgmDecodeState === 'ready') {
+      if (!bgmSource) bgmStartSource(bgmPausedOffset);
+      return;
+    }
+    if (bgmRawState === 'error' || bgmDecodeState === 'error' || !soundOK) { bgmElementPlay(); return; }
+    if (bgmRawState === 'ready') bgmDecode();
+    else if (bgmRawState === 'idle') bgmPrefetch();
+    /* 로드·디코딩이 끝나면 bgmDecode()/bgmPrefetch() 쪽에서 bgmStartSource 로 이어진다 */
+  }
+
   function bgmStop() {
-    if (!bgmEl || typeof bgmEl.pause !== 'function') return;
-    try { bgmEl.pause(); } catch (e) { /* 무시 */ }
-    try { bgmEl.currentTime = 0; } catch (e2) { /* 무시 */ }
+    bgmWantPlay = false;
+    bgmPausedOffset = 0;
+    bgmStartOffset = 0;
+    bgmDetachSource(true);
+    if (bgmEl && typeof bgmEl.pause === 'function') { try { bgmEl.pause(); } catch (e) { /* 무시 */ } }
+    if (bgmEl) { try { bgmEl.currentTime = 0; } catch (e2) { /* 무시 */ } }
   }
 
   function bgmRestart() {
-    if (!bgmEl) return;
-    try { bgmEl.currentTime = 0; } catch (e) { /* 무시 */ }
+    bgmWantPlay = false;
+    bgmPausedOffset = 0;
+    bgmDetachSource(true);
+    if (bgmEl) { try { bgmEl.currentTime = 0; } catch (e) { /* 무시 */ } }
     bgmPlay();
   }
 
@@ -5142,7 +5351,33 @@
     resetSfx: function () { sfxCount = {}; lastSfx = {}; },
     toggleMap: toggleMap,
     mapState: function () { var w = $('mapWrap'); return { on: mapOn, hidden: w ? !!w.hidden : null, dockHidden: $('mapDock') ? !!$('mapDock').hidden : null }; },
-    bgmState: function () { return { on: bgmOn, vol: bgmVol, muted: muted, el: !!bgmEl, playing: !!(bgmEl && bgmEl.paused === false) }; },
+    bgmState: function () {
+      var eng = (soundOK && bgmRawState !== 'error' && bgmDecodeState !== 'error') ? 'webaudio' : 'element';
+      var playing = !!bgmSource;
+      if (!playing && eng === 'element' && bgmEl && bgmEl.paused === false) playing = true;
+      return {
+        on: bgmOn, vol: bgmVol, muted: muted, el: !!bgmEl, playing: playing,
+        engine: eng,
+        loadState: bgmDecodeState === 'ready' ? 'ready' : (bgmRawState === 'error' ? 'error' : bgmDecodeState === 'error' ? 'error' : (bgmRawState === 'ready' ? bgmDecodeState : bgmRawState)),
+        ready: bgmDecodeState === 'ready',
+        gain: bgmGain ? bgmGain.gain.value : null,
+        pos: bgmSource ? bgmCurrentOffset() : bgmPausedOffset,
+        srcCount: bgmSrcCount,
+        loop: bgmLastStart ? { start: bgmLastStart.loopStart, end: bgmLastStart.loopEnd, dur: bgmLastStart.dur, off: bgmLastStart.offset, when: bgmLastStart.when } : null
+      };
+    },
+    bgmDebug: function () {
+      var b = bgmBuffer;
+      return {
+        loopSamples: BGM_LOOP_SAMPLES, loopSec: BGM_LOOP_SEC, loopBars: BGM_LOOP_BARS,
+        bpm: BGM_BPM, stepsPerBar: BGM_STEPS_PER_BAR,
+        stepSec: BGM_LOOP_SEC / (BGM_LOOP_BARS * BGM_STEPS_PER_BAR),
+        bufferLen: b ? b.length : 0, bufferDur: b ? b.duration : 0, bufferSR: b ? b.sampleRate : 0,
+        loopStart: bgmLoopStartSec, loopEnd: bgmLoopEndSec,
+        lastStart: bgmLastStart, srcCount: bgmSrcCount, loadState: bgmDecodeState, rawState: bgmRawState,
+        loopErrMs: bgmLastStart ? (bgmLastStart.loopEnd - bgmLastStart.loopStart - BGM_LOOP_SEC) * 1000 : null
+      };
+    },
     toggleBgm: toggleBgm,
     toggleMute: toggleMute,
     clearInput: clearInput,
